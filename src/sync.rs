@@ -216,6 +216,23 @@ impl From<Option<&str>> for CffIdentifierType {
     }
 }
 
+#[derive(Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CffWorkType {
+    Software,
+    Dataset,
+}
+
+impl CffWorkType {
+    fn from_upload_type(upload_type: &str) -> Option<Self> {
+        match upload_type {
+            "software" => Some(Self::Software),
+            "dataset" => Some(Self::Dataset),
+            _ => None,
+        }
+    }
+}
+
 /// Represents the v1.2.0 `CITATION.cff` file format.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
@@ -225,6 +242,8 @@ pub struct CitationCff {
     pub message: String,
     pub authors: Vec<CffAuthor>,
     pub identifiers: Vec<CffIdentifier>,
+    #[serde(skip_serializing_if = "Option::is_none", rename = "type")]
+    pub work_type: Option<CffWorkType>,
 
     // Any other fields in CITATION.cff
     #[serde(flatten)]
@@ -257,6 +276,7 @@ impl From<&Metadata> for CitationCff {
             authors: metadata.creators.iter().map(CffAuthor::from).collect(),
             message: "If you use this resource, please cite it using these metadata.".into(),
             identifiers,
+            work_type: CffWorkType::from_upload_type(&metadata.upload_type),
             extra: BTreeMap::new(),
         }
     }

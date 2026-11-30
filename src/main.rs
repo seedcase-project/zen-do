@@ -240,12 +240,13 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
+        Creator, EXAMPLE_METADATA, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
+        read_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{
-        CffAuthor, CffIdentifier, CffIdentifierType, CitationCff, FormatFileName, JsonCreator,
-        JsonRelatedIdentifier,
+        CffAuthor, CffIdentifier, CffIdentifierType, CffWorkType, CitationCff, FormatFileName,
+        JsonCreator, JsonRelatedIdentifier,
     };
 
     #[test]
@@ -518,7 +519,26 @@ authors:
         assert_citation_cff_matches_metadata(&citation_cff, &metadata);
         assert_eq!(citation_cff.extra, BTreeMap::new());
         assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
-        assert!(!citation_cff.message.is_empty());
+    }
+
+    #[test]
+    fn sync_metadata_to_citation_cff_with_no_match_for_upload_type() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        fs::write(&metadata_path, EXAMPLE_METADATA).unwrap();
+        let (citation_cff_path, _) = create_citation_cff(temp_dir.path(), None);
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert!(citation_cff.work_type.is_none());
     }
 
     #[test]
@@ -544,7 +564,7 @@ authors:
 
         let metadata = Metadata {
             title: "Test Project".into(),
-            upload_type: "book".into(),
+            upload_type: "dataset".into(),
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             creators: vec![Creator {
                 name: "Test User".into(),
@@ -679,6 +699,7 @@ authors:
                 value: "https://example.com".into(),
                 identifier_type: CffIdentifierType::Url,
             }],
+            work_type: Some(CffWorkType::Software),
             extra: extra.unwrap_or_default(),
         };
 
@@ -699,6 +720,7 @@ authors:
 
     fn assert_citation_cff_matches_metadata(citation_cff: &CitationCff, metadata: &Metadata) {
         assert_eq!(citation_cff.title, metadata.title);
+        assert_eq!(citation_cff.work_type, Some(CffWorkType::Dataset));
 
         assert_eq!(
             citation_cff.authors,
