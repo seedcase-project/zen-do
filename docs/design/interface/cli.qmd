@@ -130,6 +130,10 @@ workflows.
 If no deposit exists then `update` will fail. A deposit needs to first be
 published as a record (e.g., with `publish`) before any content can be updated.
 
+Either when the deposit is successfully updated or when `--draft` is used, the
+output to stdout will include the URL to the Zenodo deposit to make it easy to
+click to the Zenodo page from the terminal.
+
 ## {{< var planned >}} `discard` {#cli-discard}
 
 ```bash
@@ -162,3 +166,7 @@ bypass the confirmation prompt.
 Unlike the `update` command, this *requires* files to upload and will also
 create a new version and thus a new DOI. If only the metadata needs to be
 updated or fixed, use `update`, not `publish`.
+
+Either when the deposit is successfully published or when `--draft` is used, the
+output to stdout will include the URL to the Zenodo deposit to make it easy to
+click to the Zenodo page from the terminal.
