@@ -256,7 +256,8 @@ mod tests {
         let contents = contents
             .replace("<github-user>", "my-org")
             .replace("<repo-name>", "zen-do")
-            .replace("<output-type>", "docs");
+            .replace("<output-type>", "docs")
+            .replace("relation = \"\"", "relation = \"isIdenticalTo\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
@@ -270,11 +271,13 @@ mod tests {
     #[test]
     fn test_init_command_with_prior_file() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let metadata_path = temp_dir.path().join(".zenodo.toml");
 
-        // Create an existing metadata file.
-        std::fs::write(&metadata_path, "").unwrap();
+        let (metadata_path, _) = create_zenodo_toml(temp_dir.path());
 
+        // 1. Was the file created?
+        assert!(metadata_path.is_file());
+
+        // 2. Fail to write new .zenodo.toml
         assert!(
             init(&InitArgs {
                 path: temp_dir.path().to_path_buf(),
