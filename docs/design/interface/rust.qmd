@@ -1,5 +1,6 @@
 ---
 title: "Rust library"
+order: 4
 ---
 
 This document describes the design of the Rust library and of the individual CLI
@@ -22,15 +23,215 @@ specific meanings.
 All the CLI functions take one argument: `args`. The type of the `args` depends
 on the function name, but their struct type is always the function name with
 `Args` as the suffix (e.g. `ListArgs`). These structs are created when Rust
-parses the command when it is used on the CLI.
+parses the command when it is used on the CLI. The output of these CLI functions
+is typical Rust types (e.g. `Result`), however, when used within `main()` after
+parsing the CLI args, they get converted to pretty printed stdout.
 
-Many functions or methods return a `Result` type. In those cases, the design
-diagrams assume that the error will contain the correct message and be send to
-`stderr`. So arrows and boxes are not included for errors to simplify the
-diagrams.
+Many internal functions or methods return a `Result` type. In those cases, the
+design diagrams assume that the error will contain the correct message and be
+send to `stderr`. So arrows and boxes are not included for errors to simplify
+the diagrams.
 
 The `init` CLI command isn't shown here as it is a very simple command to create
-an `.zenodo.toml` file with empty `Metadata` fields.
+a `.zenodo.toml` file with empty `Metadata` fields.
+
+### {{< var wip >}} `discard()` {#cli-discard}
+
+This relatively simple function, like [`get()`](#cli-get), has an internal
+`discard_deposit()` method that is used in other CLI functions. However, unlike
+`get_deposit()` that requires a bit more steps, the [discard Zenodo
+API](https://developers.zenodo.org/#discard) request used in `discard_deposit()`
+is a (mostly) simple `POST` request to the `discard` endpoint.
+
+```{mermaid}
+%%| label: fig-discard-cli
+%%| fig-cap: "The flow of input and output through the `discard()` CLI function."
+%%| fig-alt: >-
+%%|   Diagram showing the flow of input and output through the CLI function.
+
+flowchart TD
+    sandbox[/"--sandbox"/]:::inputs
+    metadata_path[/"[metadata_path]"/]:::inputs
+    token["get_token()"]
+    session[("Session::new()")]
+    read_metadata["read_metadata()"]
+    metadata[("Metadata {...}")]
+    is_draft["is_draft()"]
+    discard_deposit["discard_deposit()"]
+    output[/"Message<br>or nothing<br>(stdout)"/]
+
+    decision_draft{"draft?"}
+    has_deposit{"has deposit?"}
+
+    metadata_path -->
+      read_metadata -->
+      metadata -->|add ID| session
+
+    session --> discard_deposit
+
+    sandbox & token -->
+      session -->
+      has_deposit -->|true| is_draft -->
+      decision_draft
+
+    has_deposit -->|false| output
+
+    decision_draft -->|true| discard_deposit -->
+      output
+
+    decision_draft -->|false| output
+
+    classDef inputs fill:lightgray,stroke-width:3px
+```
+
+### {{< var wip >}} `get()` {#cli-get}
+
+The internals of this function are used in several other CLI functions,
+specifically the `Session::new()`. Internally, `Session::new()` uses
+[`get_deposit()`](#lib-get-deposit) to get the deposit if it exists.
+
+```{mermaid}
+%%| label: fig-get-cli
+%%| fig-cap: "The flow of input and output through the `get()` CLI function."
+%%| fig-alt: >-
+%%|   Diagram showing the flow of input and output through the CLI function.
+
+flowchart TD
+    sandbox[/"--sandbox"/]
+    metadata_file[/"[metadata-file]"/]
+    token["get_token()"]
+    session[("Session::new()")]
+    read_metadata["read_metadata()"]
+    metadata[("Metadata {...}")]
+    output[/"Deposit<br>or nothing"/]
+
+    metadata_file -->
+      read_metadata -->
+      metadata --> |add ID| session
+
+    sandbox & token -->
+      session -->
+      output
+```
+
+### {{< var wip >}} `list()` {#cli-list}
+
+This function only has one argument, `--sandbox`. Otherwise, it simply lists all
+deposits (including drafts) on a Zenodo account associated with the given token.
+
+```{mermaid}
+%%| label: fig-list-cli
+%%| fig-cap: >-
+%%|   The flow of input and output through the `list()` CLI function. Bolded and
+%%|   gray box is the input arguments to `list()`.
+%%| fig-alt: >-
+%%|   Diagram showing the flow of input and output through the CLI list
+%%|   function.
+
+flowchart TD
+    sandbox[/"--sandbox"/]
+    token["get_token()"]
+    session[("Session::new()")]
+    list["list_deposits()"]
+    output[/"Vec\< Deposit \><br>or nothing"/]
+
+    sandbox --> token
+    sandbox & token -->
+      session -->
+      list -->
+      output
+```
+
+### {{< var wip >}} `publish()` {#cli-publish}
+
+The meaning of `--draft` compared to `--yes` has a difference and results in
+different outcomes. Making a draft with `--draft` means the user wants to view
+the deposit on Zenodo to confirm things before publishing. `--yes` is a flag
+that tells `publish()` to publish without prompting for a confirmation, which
+ignored if used together with `--draft` (i.e. the draft is prepared without
+prompting for publication). This is mainly to ensure that a command didn't run
+accidentally.
+
+While `is_draft()` is a `bool`, in the `true` case we output an error to
+`stderr` since we don't want to modify a deposit that is in the draft state.
+
+```{mermaid}
+%%| label: fig-publish-cli
+%%| fig-cap: "The flow of input and output through the `publish()` CLI function."
+%%| fig-alt: >-
+%%|   Diagram showing the flow of input and output from input to output.
+
+flowchart TD
+    draft[/"--draft"/]
+    yes[/"--yes"/]
+    sandbox[/"--sandbox"/]
+    metadata_path[/"[metadata-path]"/]
+    files[/"--file"/]
+
+    token["get_token()"]
+    session[("Session::new()")]
+    confirm_publish["confirm_publish()"]
+    read_metadata["read_metadata()"]
+    metadata[("Metadata {...}")]
+    session_without_files[("Session {...}<br>Without files")]
+    create_deposit["create_deposit()"]
+    is_draft["is_draft()"]
+    create_new_version["create_new_version()"]
+    add_files["add_files()"]
+    delete_files["delete_files()"]
+    update_deposit["update_deposit()"]
+    publish["publish_deposit()"]
+    discard_deposit["discard_deposit()"]
+    output[/"Deposit<br>or nothing"/]
+
+    decision_publish{"publish?"}
+    decision_make_draft{"make draft?"}
+    decision_is_draft{"is draft?"}
+    decision_has_deposit{"has deposit?"}
+
+    sandbox --> token
+    sandbox & token -->
+      session
+
+    draft -->
+      decision_make_draft -->|true| output
+
+    files --> add_files
+
+    session -->
+      decision_has_deposit -->|Some| is_draft -->
+      decision_is_draft -->|false| create_new_version
+
+    decision_has_deposit -->|None| create_deposit
+    metadata -->
+      create_deposit -->
+      session_without_files
+
+    decision_is_draft --> |true| error[/Error/]
+
+    create_new_version -->
+      delete_files -->
+      session_without_files -->
+      add_files
+
+    add_files & metadata -->
+      update_deposit -->
+      decision_make_draft -->|false| decision_publish
+
+    decision_publish -->|true| publish -->
+      output
+
+    metadata_path -->
+      read_metadata -->
+      metadata
+
+    metadata -->|add ZendoID| session
+
+    yes -->
+      confirm_publish -->
+      decision_publish -->|false| discard_deposit -->
+      output
+```
 
 ### {{< var wip >}} `sync()` {#cli-sync}
 
@@ -52,7 +253,7 @@ traits are applied to each of the formats structs, e.g. for `CitationCff` or
 %%|   document.
 
 flowchart TD
-    metadata_file[/"[metadata-file]"/]
+    metadata_path[/"[metadata_path]"/]
     to[/"--to"/]
 
     read_metadata["read_metadata()"]
@@ -61,7 +262,7 @@ flowchart TD
     sync_format["sync_format()<br>method"]
     output[/"Updated<br>format file"/]
 
-    metadata_file -->
+    metadata_path -->
       read_metadata -->
       metadata -->
       sync_format
@@ -71,7 +272,78 @@ flowchart TD
       output
 ```
 
+### {{< var wip >}} `update()` {#cli-update}
+
+Like with [`publish()`](#cli-publish), `--draft` and `--yes` mean slightly
+different things.
+
+```{mermaid}
+%%| label: fig-update-cli
+%%| fig-cap: "The flow of input and output through the `update()` CLI function."
+%%| fig-alt: >-
+%%|   Diagram showing the flow of input and output from input to output.
+
+flowchart TD
+    draft[/"--draft"/]
+    yes[/"--yes"/]
+    sandbox[/"--sandbox"/]
+    metadata_path[/"[metadata-path]"/]
+
+    token["get_token()"]
+    session[("Session::new()")]
+    has_deposit["has_deposit()"]
+    confirm_publish["confirm_publish()"]
+    read_metadata["read_metadata()"]
+    metadata[("Metadata {...}")]
+    is_draft["is_draft()"]
+    as_draft["as_draft()"]
+    update_deposit["update_deposit()"]
+    publish["publish_deposit()"]
+    discard_deposit["discard_deposit()"]
+    output[/"Deposit<br>or nothing"/]
+
+    decision_publish{"publish?"}
+    decision_make_draft{"make draft?"}
+    decision_is_draft{"is_draft?"}
+
+    sandbox --> token
+    sandbox & token -->
+      session
+
+    draft -->
+      decision_make_draft -->|true| output
+
+    session -->
+      has_deposit -->
+      is_draft -->
+      decision_is_draft -->|false| as_draft
+
+    decision_is_draft --> |true| update_deposit
+
+    as_draft & metadata -->
+      update_deposit -->
+      decision_make_draft -->|false| decision_publish
+
+    decision_publish -->|true| publish -->
+      output
+
+    metadata_path -->
+      read_metadata -->
+      metadata
+
+    metadata -->|add ID| session
+
+    yes -->
+      confirm_publish -->
+      decision_publish -->|false| discard_deposit -->
+      output
+```
+
 ## Library code
+
+This section describes the non-CLI library interface, which the CLI functions
+use internally use. They are higher-level descriptions, mainly here to provide
+function signatures as well as some reasons for their design (if needed).
 
 `enum ToFormats`
 
@@ -161,320 +433,18 @@ flowchart TD
     classDef inner fill:none
 ```
 
-### {{< var wip >}} `discard()` {#cli-discard}
+### `confirm_publish()` {#lib-confirm-publish}
 
-This relatively simple function, like [`get()`](#cli-get), has an internal
-`discard_deposit()` method that is used in other CLI functions. However, unlike
-`get_deposit()` that requires a bit more steps, the [discard Zenodo
-API](https://developers.zenodo.org/#discard) request used in `discard_deposit()`
-is a (mostly) simple `POST` request to the `discard` endpoint.
+The signature is:
 
-```{mermaid}
-%%| label: fig-discard-cli
-%%| fig-cap: "The flow of input and output through the `discard()` CLI function."
-%%| fig-alt: >-
-%%|   Diagram showing the flow of input and output through the CLI function.
-
-flowchart TD
-    sandbox[/"--sandbox"/]:::inputs
-    metadata_file[/"[metadata-file]"/]:::inputs
-    token["get_token()"]
-    session[("Session::new()")]
-    read_metadata["read_metadata()"]
-    metadata[("Metadata {...}")]
-    require_deposit["require_deposit()"]
-    is_draft["is_draft()"]
-    discard_deposit["discard_deposit()"]
-    output[/"Message<br>or nothing<br>(stdout)"/]
-
-    decision_draft{"draft?"}
-
-    metadata_file -->
-      read_metadata -->
-      metadata -->|add ID| session
-
-    session --> discard_deposit
-
-    sandbox & token -->
-      session -->
-      require_deposit -->
-      is_draft --> decision_draft
-      decision_draft -->|true| discard_deposit -->
-      output
-
-    decision_draft -->|false| output
-
-    classDef inputs fill:lightgray,stroke-width:3px
+```rust
+pub fn confirm_publish(yes: bool) -> bool
 ```
 
-### {{< var wip >}} `get()` {#cli-get}
-
-The internals of this function are used in several other CLI functions. That is
-why the subgraph `get_deposit()` library function is shown in this diagram, to
-highlight that it will be reused.
-
-```{mermaid}
-%%| label: fig-get-cli
-%%| fig-cap: "The flow of input and output through the `get()` CLI function."
-%%| fig-alt: >-
-%%|   Diagram showing the flow of input and output through the CLI function.
-
-flowchart TD
-    sandbox[/"--sandbox"/]:::inputs
-    metadata_file[/"[metadata-file]"/]:::inputs
-    token["get_token()"]
-    session[("Session::new()")]
-    read_metadata["read_metadata()"]
-    metadata[("Metadata {...}")]
-    output[/"Deposit<br>or nothing"/]
-
-    subgraph get_deposit ["get_deposit()"]
-      list["list_deposits()"]
-      deposits[("Vec\< Deposit \>")]
-      check_ids["check_ids()"]
-      checked_deposits[("CheckedDeposits")]
-      keep_matching_id["keep_matching_id()"]
-    end
-
-    metadata_file -->
-      read_metadata -->
-      metadata --> |add ID| session
-
-    sandbox & token -->
-      session -->
-      list -->
-      deposits -->
-      check_ids -->
-      checked_deposits -->
-      keep_matching_id
-
-    session -->|add ID| keep_matching_id -->
-      output
-
-    get_deposit:::outer_function
-    classDef outer_function fill:none
-    classDef inputs fill:lightgray,stroke-width:3px
-```
-
-### {{< var wip >}} `list()` {#cli-list}
-
-This function only has one argument, `--sandbox`. Otherwise, it simply lists all
-deposits on a Zenodo account associated with the given token.
-
-```{mermaid}
-%%| label: fig-list-cli
-%%| fig-cap: >-
-%%|   The flow of input and output through the `list()` CLI function. Bolded and
-%%|   gray box is the input arguments to `list()`.
-%%| fig-alt: >-
-%%|   Diagram showing the flow of input and output through the CLI list
-%%|   function.
-
-flowchart TD
-    sandbox[/"--sandbox"/]:::inputs
-    token["get_token()"]
-    session[("Session::new()")]
-    list["list_deposits()"]
-    output[/"Vec\< Deposit \><br>or nothing"/]
-
-    sandbox & token -->
-      session -->
-      list -->
-      output
-
-    classDef inputs fill:lightgray,stroke-width:3px
-```
-
-### {{< var wip >}} `publish()` {#cli-publish}
-
-The meaning of `--draft` compared to `--yes` has a slight difference and results
-in different outcomes. Making a draft with `--draft` means the user wants to
-view the deposit on Zenodo to confirm things before publishing. `--yes` is a
-flag that tells `update()` to publish without prompting for a confirmation,
-which doesn't mean anything when used with `--draft` (though nothing will happen
-if both are used together). This is mainly to ensure that a command wasn't ran
-accidentally.
-
-While `has_deposit()` outputs a `Result` type, rather than send to `stderr` in
-`publish()` we instead create a new deposit. Likewise, while `is_editable()` is
-a `bool`, in the `false` case we output an error to `stderr` since we don't want
-to modify a deposit that is in the editable state.
-
-```{mermaid}
-%%| label: fig-publish-cli
-%%| fig-cap: "The flow of input and output through the `publish()` CLI function."
-%%| fig-alt: >-
-%%|   Diagram showing the flow of input and output from input to output. There
-%%|   are various shapes for each box, which is described at the top of the
-%%|   document.
-
-flowchart TD
-    draft[/"--draft"/]:::inputs
-    yes[/"--yes"/]:::inputs
-    sandbox[/"--sandbox"/]:::inputs
-    metadata_file[/"[metadata-file]"/]:::inputs
-    files[/"--file"/]:::inputs
-
-    token["get_token()"]
-    session[("Session::new()")]
-    confirm_publish["confirm_publish()"]
-    read_metadata["read_metadata()"]
-    metadata[("Metadata {...}")]
-    session_without_files[("Session {...}<br>Without files")]
-    create_deposit["create_deposit()"]
-    has_deposit["has_deposit()"]
-    is_editable["is_editable()"]
-    as_new_version["as_new_version()"]
-    add_files["add_files()"]
-    delete_files["delete_files()"]
-    update_deposit["update_deposit()"]
-    publish["publish_deposit()"]
-    discard_deposit["discard_deposit()"]
-    output[/"Deposit<br>or nothing"/]
-
-    decision_new_deposit{"new deposit?"}
-    decision_publish{"publish?"}
-    decision_draft{"draft?"}
-    decision_editable{"editable?"}
-
-    sandbox & token -->
-      session
-
-    draft -->
-      decision_draft -->|true| output
-
-    files --> add_files
-
-    session -->
-      has_deposit -->
-      decision_new_deposit -->|Ok| is_editable -->
-      decision_editable -->|false| as_new_version
-
-    decision_new_deposit -->|Err| create_deposit
-    metadata -->
-      create_deposit -->
-      session_without_files
-
-    decision_editable --> |true| error[/Error/]
-
-    as_new_version & metadata -->
-      update_deposit -->
-      delete_files -->
-      session_without_files -->
-      add_files -->
-      decision_draft -->|false| decision_publish
-
-    decision_publish -->|true| publish -->
-      output
-
-    metadata_file -->
-      read_metadata -->
-      metadata
-
-    metadata -->|add ID| session
-
-    yes -->
-      confirm_publish -->
-      decision_publish -->|false| discard_deposit -->
-      output
-
-    classDef inputs fill:lightgray,stroke-width:3px
-```
-
-### {{< var wip >}} `update()` {#cli-update}
-
-Like with [`publish()`](#cli-publish), `--draft` and `--yes` mean slightly
-different things.
-
-```{mermaid}
-%%| label: fig-update-cli
-%%| fig-cap: "The flow of input and output through the `update()` CLI function."
-%%| fig-alt: >-
-%%|   Diagram showing the flow of input and output from input to output. There
-%%|   are various shapes for each box, which is described at the top of the
-%%|   document.
-
-flowchart TD
-    draft[/"--draft"/]:::inputs
-    yes[/"--yes"/]:::inputs
-    sandbox[/"--sandbox"/]:::inputs
-    metadata_file[/"[metadata-file]"/]:::inputs
-
-    token["get_token()"]
-    session[("Session::new()")]
-    has_deposit["has_deposit()"]
-    confirm_publish["confirm_publish()"]
-    read_metadata["read_metadata()"]
-    metadata[("Metadata {...}")]
-    is_editable["is_editable()"]
-    as_editable["as_editable()"]
-    update_deposit["update_deposit()"]
-    publish["publish_deposit()"]
-    discard_deposit["discard_deposit()"]
-    output[/"Deposit<br>or nothing"/]
-
-    decision_publish{"publish?"}
-    decision_draft{"draft?"}
-    decision_editable{"editable?"}
-
-    sandbox --> token
-    sandbox & token -->
-      session
-
-    draft -->
-      decision_draft -->|true| output
-
-    session -->
-      has_deposit -->
-      is_editable -->
-      decision_editable -->|false| as_editable
-
-    decision_editable --> |true| update_deposit
-
-    as_editable & metadata -->
-      update_deposit -->
-      decision_draft -->|false| decision_publish
-
-    decision_publish -->|true| publish -->
-      output
-
-    metadata_file -->
-      read_metadata -->
-      metadata
-
-    metadata -->|add ID| session
-
-    yes -->
-      confirm_publish -->
-      decision_publish -->|false| discard_deposit -->
-      output
-
-    classDef inputs fill:lightgray,stroke-width:3px
-```
-
-## Library code
-
-This section describes the non-CLI library interface, which the CLI functions
-use internally use. They are a higher-level description, mainly here to provide
-a function signature as well as some reasons their design (if needed).
-
-`check_ids(deposits: Vec<Deposit>) -> Result<CheckedDeposits, Error>`
-
-:   Checks a list of deposits for any duplicate `zendo_id` identifiers contained
-    within the `related_identifier` Zenodo field. Outputs a `Result` type with
-    `CheckedDeposits` newtype that contains `Vec<Deposit>` in the `Ok()` arm and
-    an `Error` if the check failed, i.e. if found any duplicates.
-
-`CheckedDeposits(Vec<Deposit>)`
-
-:   This newtype pattern is used to make sure downstream functions use an object
-    that has been checked.
-
-`confirm_publish(yes: bool) -> bool`
-
-:   A simple helper function to print a message confirming whether the Zenodo
-    deposit should be published. The value of `yes` will also be the value of
-    the output.
+A simple helper function to print a message confirming whether the Zenodo
+deposit should be published. The value of `yes` comes from the `--yes` CLI
+option and will only be the output if `yes` is given via the `--yes` flag (e.g.
+is `true`).
 
 <!-- TODO: Confirm whether response contains the deposit, then it can be added to `Deposit` -->
 
@@ -489,44 +459,12 @@ a function signature as well as some reasons their design (if needed).
     API. Specifically `doi_url`, `created`, `modified`, and `title` are not
     kept.
 
-`enum Formats`
-
-:   This `enum` contains all the different formats we convert to, as listed in
-    the [CLI](cli.qmd#cli-convert) page.
-
 `get_token(sandbox: bool) -> Result<String, Error>`
 
 :   As described in the [CLI](cli.qmd) page, this gets the token from either the
     keyring or from the env variables.
 
-`keep_matching_id(checked_deposits: CheckedDeposits, zendo_id: &ZendoId) -> Option<Deposit>`
-
-:   Takes the `CheckedDeposits` newtype pattern to ensure the internal
-    `Vec<Deposit>` has only deposits that don't have any duplicate `ZendoId`.
-    Compares the ID from the metadata file and outputs the deposit from
-    `CheckedDeposits` with the matching ID (if any).
-
-`Metadata {...}`
-
-:   This contains the metadata from the Zenodo TOML file, i.e., `.zenodo.toml`.
-    It will eventually form the deposit's
-    [`metadata`](https://developers.zenodo.org/?shell#depositions) field.
-
-`Metadata::into_format(self: Self, to: Formats) -> T`
-
-:   This `impl` [generic
-    method](https://doc.rust-lang.org/rust-by-example/generics/impl.html) on
-    `Metadata` converts the `Metadata` struct into the selected `to` format
-    using the `Formats` enum. The `T` type is any of the output structs, like
-    `CitationCff`, `ZenodoJson`, or `PyprojectToml`.
-
-`read_metadata(path: &Path) -> Result<Metadata, Error>`
-
-:   Reads the Zenodo TOML file, e.g. `.zenodo.toml`.
-
-<!-- TODO: Not sure if we want to keep the response here...? -->
-
-`Session {sandbox, token, header, url, connection, zendo_id, deposit, response}`
+`Session {header, url, connection, zendo_id, deposit}`
 
 :   The struct acts as a container to hold everything necessary for all the
     various functions that it is used by. It contains the information needed to
@@ -538,102 +476,204 @@ a function signature as well as some reasons their design (if needed).
     are fairly simple, they are sent synchronously. That way we don't need to
     set up any `async` structures. The `connection` field will hold the
     `reqwest::blocking::Client::new()` object, where `blocking` is what sets the
-    synchronous connection. The fields `zendo_id`, `deposit`, and `response` are
-    `Option` types.
+    synchronous connection. The fields `zendo_id` and `deposit` are `Option`
+    types.
 
-`Session::add_files(self: &self, files: NonEmptyVec<&Path>) -> Result<Self, Error>`
+### `Session::as_draft()` {#lib-as-draft}
 
-:   As an `impl` method on `Session`, this adds files to a deposit. Must be in
-    the `"inprogress"` state or have `"submitted"` be false.
+The signature is:
 
-`Session::as_new_version(self: &mut self) -> Result<Self, Error>`
+```rust
+impl Session {
+    pub fn as_draft(&mut self) -> Result<&mut Self, Error>
+}
+```
 
-:   This `impl` method on `Session` converts an existing deposit into a ["new
-    version"](https://developers.zenodo.org/#new-version). It is similar to
-    converting a deposit to "editable" state, but is needed if new files are
-    going to be added to the deposit to make a new record.
+This converts the deposit into an [editable
+state](https://developers.zenodo.org/?shell#edit), i.e. a draft. Sends a post
+request and then needs to take the response and add it to the `Session.deposit`
+field.
 
-`Session::as_draft(self: &mut self) -> Result<Self, Error>`
+### `Session::add_files()` {#lib-add-files}
 
-:   This converts the deposit into an [editable
-    state](https://developers.zenodo.org/?shell#edit), i.e. a draft. Is an
-    `impl` method on `Session`.
+The signature is:
 
-`Session::create_deposit(self: &mut self, metadata: &Metadata) -> Result<Self, Error>`
+```rust
+impl Session {
+    pub fn add_files(&mut self, files: NonEmptyVec<&Path>) -> Result<&mut Self, Error>
+}
+```
 
-:   This `impl` method on `Session` creates a new deposit from the `Metadata` in
-    the Zenodo TOML file. Will add the `deposit` details from the Zenodo API
-    response.
+Adds files to a Zenodo deposit by sending a `POST` request. Must have the
+`"submitted"` field be false (i.e. is unsubmitted). Needs one API call per file.
 
-`Session::discard_deposit(self: &self) -> Result<Self, Error>`
+### `Session::create_new_version()` {#lib-create-new-version}
 
-:   This `impl` method on `Session` sends a
-    [discard](https://developers.zenodo.org/?shell#discard) request to Zenodo.
-    If the `Session.deposit.metadata` field was modified locally in a previous
-    step, `discard_deposit` won't change it back. That's because we consider
-    running discard as one of the last steps in a sequence of actions. If the
-    current metadata on Zenodo needs to be retrieved, do `Session::new()` again
-    to start over.
+The signature is:
 
-`Session::get_deposit(self: &mut self, id: &ZendoId) -> Result<Self, Error>`
+```rust
+impl Session {
+    pub fn create_new_version(&mut self) -> Result<&mut Self, Error>
+}
+```
 
-:   Sends a [`get` REST API request](https://developers.zenodo.org/#list) to
-    Zenodo using [reqwest](https://docs.rs/reqwest/latest/reqwest/).
-    Deserialises the Zenodo JSON response into our `Deposit` struct. Also
-    includes a `try_from()` to convert the Zenodo JSON `related_identifier` into
-    our `zendo_id`, if it exists in the JSON (but won't fail if it can't convert
-    any `related_identifier`s in the deposit). If no deposit is found, the
-    `Session.deposit` field will be kept as `None`. Is a `impl` method on
-    `Session`.
+This converts an existing deposit into a ["new
+version"](https://developers.zenodo.org/#new-version). It is needed if new files
+are going to be added to the deposit. Sends a post request and then needs to
+take the response and add it to the `Session.deposit` field.
 
-`Session::require_deposit(self: &self) -> Result<Self, Error>`
+### `Session::create_deposit()` {#lib-create-deposit}
 
-:   A simple `impl` method on `Session` to check that the `Session` has a
-    `deposit` field. Used for CLI commands that require a `deposit` be present.
+The signature is:
+
+```rust
+impl Session {
+    pub fn create_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Error>
+}
+```
+
+This method on creates a new deposit from the `Metadata` in the Zenodo TOML file
+by sending a `POST` request to Zenodo. Will add the `deposit` details from the
+Zenodo API response.
+
+### `Session::delete_files()` {#lib-delete-files}
+
+The signature is:
+
+```rust
+impl Session {
+    pub fn delete_files(&mut self) -> Result<&mut Self, Error>
+}
+```
+
+This deletes all files in a deposit by sending delete requests to Zenodo. Gets
+the list of files from the `Session.deposit.` fields. Needs one API call per
+file.
+
+### `Session::discard_deposit()` {#lib-discard-deposit}
+
+The signature is:
+
+```rust
+impl Session {
+    pub fn discard_deposit(&mut self) -> Result<&mut Self, Error>
+}
+```
+
+This method sends a [discard](https://developers.zenodo.org/?shell#discard)
+request to Zenodo. If the request succeeds, the `Session.deposit` field is set
+to `None`. If the current deposit on Zenodo needs to be retrieved, do
+`Session::new()` again to start over.
+
+### `Session::get_deposit()` {#lib-get-deposit}
+
+The signature is:
+
+```rust
+impl Session {
+    fn get_deposit(&mut self, id: &ZendoId) -> Result<&mut Self, Error> {}
+}
+```
+
+Sends a [`GET` REST API request](https://developers.zenodo.org/#list) to Zenodo
+using [reqwest](https://docs.rs/reqwest/latest/reqwest/) for any deposit
+matching the `ZendoId`, including draft deposits. Deserialises the Zenodo JSON
+response into our `Deposit` struct. Uses the Zenodo API `q` query parameter on
+the Zenodo `GET` API to list deposits that have the `ZendoId` in the
+[`related_identifier`](inputs.qmd#sec-zendo-id) field. If no deposit is found,
+the `Session.deposit` field will be kept as `None`. If multiple deposits are
+found, it will fail. This is used internally in `Session::new()`, described
+[below](#lib-session-new).
+
+### `Session::is_draft()` {#lib-is-draft}
 
 <!-- TODO: Unsure if this should be a `Result` type instead... -->
 
-`Session::is_draft(self: &self) -> bool`
+The signature is:
 
-:   Checks the
-    [`deposit.state`](https://developers.zenodo.org/?shell#representation) field
-    if it is "inprogress" or if the `deposit.submitted` field is false. Is an
-    `impl` method on `Session`.
+```rust
+impl Session {
+    pub fn is_draft(&self) -> bool
+}
+```
 
-`Session::list_deposits(self: &self) -> Result<Vec<Deposit>, Error>`
+Checks the
+[`Session.deposit.state`](https://developers.zenodo.org/?shell#representation)
+field if it is "inprogress", or if the `state` is not "error" and the
+`Session.deposit.submitted` field is false.
 
-:   Sends a [`get` REST API request](https://developers.zenodo.org/#list) to
-    Zenodo using the `reqwest` package. Deserialises the Zenodo JSON response
-    into our `Deposit` struct. Also needs a `try_from()` to convert the Zenodo
-    JSON `related_identifier` into our `zendo_id`, if it exists in the JSON (but
-    won't fail if it can't convert anything in the deposit). Implemented as an
-    `impl` method on `Session`. Can output an empty `Vec` if no deposit is
-    found.
+### `Session::publish_deposit()` {#lib-publish-deposit}
 
-`Session::new(sandbox, token, zendo_id)`
+The signature is:
 
-:   This constructs a new `Session` struct with details needed for reqwest to
-    correctly send a request to Zenodo. Based on the `sandbox` value, the `url`
-    field will point to either `sandbox.zenodo.org` or `zenodo.org` URLs. If the
-    `zendo_id` is given, a request will be sent to Zenodo for the deposit
-    connected to the ID, the response of which will be attached to the `deposit`
-    field to limit repeated requests. Importantly, the main purpose for getting
-    and assigning the `deposit` at this point is to get the Zenodo identifier in
-    [`deposit.id`](https://developers.zenodo.org/?shell#entities). When using
-    `new()`, the `reqwest::blocking::Client::new()` will be added to
-    `connection` to reuse that object for each request sent to Zenodo.
+```rust
+impl Session {
+    pub fn publish_deposit(&self) -> Result<(), Error>
+}
+```
 
-`Session::publish_deposit(self: &self) -> Result<Self, Error>`
+This method sends a [publish](https://developers.zenodo.org/?shell#publish)
+request to Zenodo on the deposit. Returns nothing to indicate the end of the
+pipeline.
 
-:   This `impl` method on `Session` sends a
-    [publish](https://developers.zenodo.org/?shell#publish) request to Zenodo on
-    the deposit.
+### `Session::update_deposit()` {#lib-update-deposit}
 
-`Session::update_deposit(self: &mut self, metadata: &Metadata) -> Result<Self, Error>`
+The signature is:
 
-:   As an `impl` method on `Session`, it takes the `Metadata` from the Zenodo
-    TOML file and updates the `Session.deposit.metadata` field. Since it
-    modifies the `Session` struct, it must be mutable.
+```rust
+impl Session {
+    pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Error>
+}
+```
+
+This method takes the `Metadata` from the Zenodo TOML file and sends an update
+request to Zenodo. The response from Zenodo contains the `Deposit`, which will
+be added to `Session.deposit` to keep those states between the current session
+and the Zenodo server aligned.
+
+### `Session::list_deposits()` {#lib-list-deposit}
+
+The signature is:
+
+```rust
+impl Session {
+    list_deposits(&self) -> Result<Vec<Deposit>, Error>
+}
+```
+
+Sends a [`get` REST API request](https://developers.zenodo.org/#list) to Zenodo
+using the `reqwest` package. Deserialises the Zenodo JSON response into a vector
+with our `Deposit` struct. Implemented as an `impl` method on `Session`. Outputs
+an empty `Vec` if no deposit is found. Gets all deposits, both draft and
+published for the user's Zenodo account, authenticated by their token. While the
+Zenodo API includes "page size", we return all deposits without a size
+constraint. That's because in our use-case we don't have a large number of
+deposits to manage (likely <100), nor do the majority of accounts contain such
+large number of deposits that this would be an issue (from what we've seen).
+
+### `Session::new()` {#lib-session-new}
+
+The signature is:
+
+```rust
+impl Session {
+    new(sandbox: bool, token: String, zendo_id: Option<ZendoId>) -> Result<Self, Error>
+}
+```
+
+This constructs a new `Session` struct with details needed for `reqwest` to
+correctly send a request to Zenodo. Based on the `sandbox` value, the
+`Session.url` field will point to either `sandbox.zenodo.org` or `zenodo.org`
+URLs. If the `zendo_id` is given, a request will be sent to Zenodo for the
+deposit connected to the ID using [`Session::get_deposit()`](#lib-get-deposit),
+the response of which will be attached to the `Session.deposit` field to limit
+repeated requests. Importantly, the main purpose for getting and assigning the
+`Session.deposit` at this point is to get the Zenodo identifier in
+[`deposit.id`](https://developers.zenodo.org/?shell#entities). When using
+`new()`, the `reqwest::blocking::Client::new()` will be added to
+`Session.connection` to reuse that object for each request sent to Zenodo. The
+`token` will be added to the header, which will be added to the `reqwest`
+connection field.
 
 `trait left_join(self, right: Option<Self>) -> Self`
 
@@ -654,7 +694,7 @@ a function signature as well as some reasons their design (if needed).
     `read()` and `write()` to point to the correct locations of the output
     format types. For example, with the enum `ToFormat::CitationCff`, the path
     to this file should be `CITATION.cff`, in the same folder as where the
-    `metadata-file` is found.
+    `metadata_path` is found.
 
 `trait read() -> Result<Option<Self>, Error>`
 
