@@ -136,11 +136,11 @@ published as a record (e.g., with `publish`) before any content can be updated.
 zen-do discard [METADATA_PATH] --sandbox
 ```
 
-The `discard` command cancels a deposit that is in the "editable" state. This
-happens when using the `--draft` argument in e.g. `update` or `publish`. This is
-useful if you make a mistake with starting a deposit and want to cancel while
-staying within the CLI. Like the other commands `--sandbox` will discard changes
-in the editable state for deposits on the Zenodo sandbox.
+The `discard` command discards a draft deposit or pending draft changes to a
+published record. Drafts are created when using `--draft` with e.g. `update` or
+`publish`. This is useful if you make a mistake and want to cancel the draft
+from the CLI. Like the other commands, `--sandbox` targets drafts on the Zenodo
+sandbox.
 
 ## {{< var planned >}} `publish` {#cli-publish}
 
