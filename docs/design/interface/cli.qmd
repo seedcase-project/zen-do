@@ -10,7 +10,7 @@ package's scope.
 
 {{< include /docs/includes/_design-status.qmd >}}
 
-## {{< var wip >}} `init` {#cli-init}
+## {{< var done >}} `init` {#cli-init}
 
 ```bash {filename="Terminal"}
 zen-do init [PATH] --verbose
@@ -30,9 +30,7 @@ zen-do list --sandbox
 ```
 
 The `list` command fetches the stored Zenodo token and gets all Zenodo deposits
-listed in the account connected to that token. Both the CLI and the internal
-Rust interface are used in other functions like `publish()` to find whether a
-deposit exists or not.
+listed in the account connected to that token.
 
 ## {{< var wip >}} `get` {#cli-get}
 
@@ -44,11 +42,10 @@ The `get` command will get the Zenodo deposit JSON based on the metadata file
 provided. If the deposit doesn't exist, it will output a message about not
 finding a match. This is useful for checking if a deposit already exists for a
 given set of metadata, and if so, getting the deposit information to use for
-updating or publishing it. Internally, it uses the Rust functions within
-`list()` to get the list of deposits and uses that to find the deposit that
-matches the content of the metadata file using the `zendo_id`.
+updating or publishing it. Internally, it uses the `zendo_id` from the TOML file
+to query the Zenodo account for the deposit.
 
-## {{< var wip >}} `sync` {#cli-sync}
+## {{< var done >}} `sync` {#cli-sync}
 
 ```bash {filename="Terminal"}
 zen-do sync [METADATA_PATH] --to [FORMAT]
@@ -75,7 +72,7 @@ syncing between all possible pairs of formats.
 There are several different formats that we've encountered that would be useful
 to keep synchronized with the `.zenodo.toml` file, including:
 
-- {{< var wip >}} `.zenodo.json`: This is the file format that Zenodo looks for
+- {{< var done >}} `.zenodo.json`: This is the file format that Zenodo looks for
   in their existing [GitHub release to record
   integration](https://help.zenodo.org/docs/github/describe-software/). Both the
   JSON and TOML formats are equivalent in content.
