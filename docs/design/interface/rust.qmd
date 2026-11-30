@@ -50,8 +50,8 @@ is a (mostly) simple `POST` request to the `discard` endpoint.
 %%|   Diagram showing the flow of input and output through the CLI function.
 
 flowchart TD
-    sandbox[/"--sandbox"/]:::inputs
-    metadata_path[/"[metadata_path]"/]:::inputs
+    sandbox[/"--sandbox"/]
+    metadata_path[/"[metadata_path]"/]
     token["get_token()"]
     session[("Session::new()")]
     read_metadata["read_metadata()"]
@@ -80,8 +80,6 @@ flowchart TD
       output
 
     decision_draft -->|false| output
-
-    classDef inputs fill:lightgray,stroke-width:3px
 ```
 
 ### {{< var wip >}} `get()` {#cli-get}
