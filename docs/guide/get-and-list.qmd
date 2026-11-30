@@ -42,7 +42,7 @@ Zenodo website at [zenodo.org](https://zenodo.org):
 zen-do list --sandbox
 ```
 
-### Getting a specific deposit
+## Getting a specific deposit
 
 While `list` will list *all* deposits in your account, the `get` command only
 retrieves information about a specific Zenodo deposit in your account matching
