@@ -433,6 +433,8 @@ mod tests {
 
         assert_citation_cff_matches_metadata(&citation_cff, &metadata);
         assert_eq!(citation_cff.extra, BTreeMap::new());
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+        assert!(!citation_cff.message.is_empty());
     }
 
     #[test]
@@ -453,6 +455,8 @@ mod tests {
 
         assert_citation_cff_matches_metadata(&citation_cff, &metadata);
         assert_eq!(citation_cff.extra, old_citation_cff.extra);
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+        assert_eq!(citation_cff.message, old_citation_cff.message);
     }
 
     #[test]
@@ -481,6 +485,8 @@ mod tests {
 
         assert_citation_cff_matches_metadata(&citation_cff, &metadata);
         assert_eq!(citation_cff.extra, old_citation_cff.extra);
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+        assert_eq!(citation_cff.message, old_citation_cff.message);
     }
 
     #[test]
@@ -490,7 +496,7 @@ mod tests {
         let citation_cff_path = temp_dir.path().join(CitationCff::FILE_NAME);
         fs::write(
             &citation_cff_path,
-            // Missing affiliation and ORCID
+            // Missing version, message, title, affiliation, ORCID
             r#"
 authors:
   - given-names: Old
@@ -511,6 +517,26 @@ authors:
 
         assert_citation_cff_matches_metadata(&citation_cff, &metadata);
         assert_eq!(citation_cff.extra, BTreeMap::new());
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+        assert!(!citation_cff.message.is_empty());
+    }
+
+    #[test]
+    fn sync_returns_error_when_citation_cff_unsupported_version() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let (metadata_path, _) = create_zenodo_toml(temp_dir.path());
+        let citation_cff_path = temp_dir.path().join(CitationCff::FILE_NAME);
+        fs::write(&citation_cff_path, "cff-version: 1.3.0").unwrap();
+
+        assert!(
+            sync(&SyncArgs {
+                metadata_path: MetadataPathArg {
+                    metadata_path: metadata_path.clone(),
+                },
+                to: ToFormats::CitationCff,
+            })
+            .is_err()
+        );
     }
 
     fn create_zenodo_toml(temp_dir: &Path) -> (PathBuf, Metadata) {
@@ -640,6 +666,7 @@ authors:
         let citation_cff_path = temp_dir.join(CitationCff::FILE_NAME);
 
         let citation_cff = CitationCff {
+            cff_version: CitationCff::CFF_VERSION.into(),
             title: "CFF Test Project".into(),
             authors: vec![CffAuthor {
                 given_names: "CFF".into(),
@@ -647,6 +674,7 @@ authors:
                 affiliation: "CFF Test Affiliation".into(),
                 orcid: "https://orcid.org/0000-0000-0000-0000".into(),
             }],
+            message: "test message".into(),
             identifiers: vec![CffIdentifier {
                 value: "https://example.com".into(),
                 identifier_type: CffIdentifierType::Url,

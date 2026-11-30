@@ -216,17 +216,23 @@ impl From<Option<&str>> for CffIdentifierType {
     }
 }
 
-/// Represents the `CITATION.cff` file format.
+/// Represents the v1.2.0 `CITATION.cff` file format.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct CitationCff {
+    pub cff_version: String,
     pub title: String,
+    pub message: String,
     pub authors: Vec<CffAuthor>,
     pub identifiers: Vec<CffIdentifier>,
 
     // Any other fields in CITATION.cff
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_yaml::Value>,
+}
+
+impl CitationCff {
+    pub const CFF_VERSION: &str = "1.2.0";
 }
 
 impl From<&Metadata> for CitationCff {
@@ -246,8 +252,10 @@ impl From<&Metadata> for CitationCff {
             .collect::<Vec<_>>();
         identifiers.push(zendo_id);
         Self {
+            cff_version: Self::CFF_VERSION.into(),
             title: metadata.title.clone(),
             authors: metadata.creators.iter().map(CffAuthor::from).collect(),
+            message: "If you use this resource, please cite it using these metadata.".into(),
             identifiers,
             extra: BTreeMap::new(),
         }
@@ -263,22 +271,38 @@ impl Read for CitationCff {
         let path = parent.join(Self::FILE_NAME);
         let contents = match fs::read_to_string(path) {
             Ok(contents) => contents,
-            // If the target file doesn't exist, there is nothing to join
+            // If the target file doesn't exist, there is nothing to join.
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 return Ok(None);
             }
             Err(err) => return Err(err.into()),
         };
 
-        Ok(Some(serde_yaml::from_str(&contents)?))
+        let citation_cff: Self = serde_yaml::from_str(&contents)?;
+
+        if !citation_cff.cff_version.is_empty() && citation_cff.cff_version != Self::CFF_VERSION {
+            return Err(format!(
+                "Unsupported CITATION.cff version {}. zen-do currently supports version {}.",
+                citation_cff.cff_version,
+                Self::CFF_VERSION,
+            )
+            .into());
+        }
+
+        Ok(Some(citation_cff))
     }
 }
 
 impl LeftJoin for CitationCff {
-    fn left_join(self, right: Option<Self>) -> Self {
-        match right {
-            Some(right) => Self {
-                extra: right.extra,
+    fn left_join(self, old_format: Option<Self>) -> Self {
+        match old_format {
+            Some(old_format) => Self {
+                message: if old_format.message.is_empty() {
+                    self.message
+                } else {
+                    old_format.message
+                },
+                extra: old_format.extra,
                 ..self
             },
             None => self,
