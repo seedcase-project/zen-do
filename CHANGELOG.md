@@ -19,6 +19,37 @@ releases we've made so far, along with what was changed within each release.
 Commits from bots, like `dependabot` or `pre-commit-ci`, are not included in the
 changelog.
 
+## [0.15.1](https://github.com/seedcase-project/zen-do/compare/0.15.0..0.15.1) - 2026-11-30
+
+### ♻️ Refactor
+
+- Use "draft" instead of "editable"
+  [#330](https://github.com/seedcase-project/zen-do/pull/330) by
+  [`@joelostblom`](https://github.com/joelostblom)
+  ([19e6cd3](https://github.com/seedcase-project/zen-do/commit/19e6cd380043b2721a79a3431edcfd68ce13315c))
+
+### 📝 Documentation
+
+- Use correct number of Markdown headers
+  [#326](https://github.com/seedcase-project/zen-do/pull/326) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([e6cad0c](https://github.com/seedcase-project/zen-do/commit/e6cad0cb785dcd262047bea5b36ab0787db01f41))
+- Add Rust interface design for `publish()`
+  [#249](https://github.com/seedcase-project/zen-do/pull/249) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([c72af8d](https://github.com/seedcase-project/zen-do/commit/c72af8ded50ee390ecce514ea4b8c0006b2fad8d))
+
+### 👷 CI/CD
+
+- Remove "on push", can only be reusable
+  [#325](https://github.com/seedcase-project/zen-do/pull/325) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([9663408](https://github.com/seedcase-project/zen-do/commit/96634089f3b58e534c730bc8caba059b3403e7f8))
+- Revert changes to `build-website.yml` to fix failure
+  [#327](https://github.com/seedcase-project/zen-do/pull/327) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([2af0cdb](https://github.com/seedcase-project/zen-do/commit/2af0cdb38e516109c95372914a37a6f2697087ab))
+
 ## [0.15.0](https://github.com/seedcase-project/zen-do/compare/0.14.2..0.15.0) - 2026-11-27
 
 ### ✨ Features
