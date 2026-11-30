@@ -31,9 +31,9 @@ enum Commands {
 
     /// Discards deposit draft changes.
     ///
-    /// When running `update` or `publish` with  `--draft`, the deposit
-    /// is left in an "editable" state. `discard` removes
-    /// any changes and returns the deposit to its uneditable state.
+    /// When running `update` or `publish` with `--draft`, the changes are
+    /// left unpublished. `discard` deletes a new draft deposit or cancels
+    /// draft changes to an already published record.
     Discard(DiscardArgs),
 
     /// Publishes a Zenodo deposit as a record.
@@ -65,8 +65,7 @@ struct MetadataPathArg {
 
 #[derive(Args, Debug)]
 struct DraftArg {
-    /// Whether to create a draft Zenodo deposit, i.e., leave it in an
-    /// "editable" state and not publish it.
+    /// Whether to save the deposit as a draft without publishing it.
     #[arg(long, short, default_value_t = false)]
     draft: bool,
 }
