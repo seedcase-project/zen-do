@@ -29,7 +29,7 @@ def _get_deposit_id(deposit: ZenodoResponse) -> int:
     return int(_get_zenodo_field(deposit, "id"))
 
 
-def _is_deposit_editable(deposit: ZenodoResponse) -> bool:
+def _is_deposit_draft(deposit: ZenodoResponse) -> bool:
     return _get_zenodo_field(deposit, "state") in [
         ZenodoDepositState.inprogress,
         ZenodoDepositState.unsubmitted,
@@ -128,7 +128,7 @@ class ZenodoClient:
         return self._resolve(response)
 
     def create(self, metadata: ZenodoMetadata) -> ZenodoResponse:
-        """Creates a new deposit in editable state.
+        """Creates a new draft deposit.
 
         Args:
             metadata: The metadata of the new deposit.
@@ -144,16 +144,16 @@ class ZenodoClient:
         )
         return self._resolve(response)
 
-    def make_editable(self, deposit: ZenodoResponse) -> ZenodoResponse:
-        """Makes the deposit editable.
+    def make_draft(self, deposit: ZenodoResponse) -> ZenodoResponse:
+        """Ensures the deposit is in draft state.
 
         Args:
             deposit: The deposit.
 
         Returns:
-            The deposit in editable state.
+            The draft deposit.
         """
-        if _is_deposit_editable(deposit):
+        if _is_deposit_draft(deposit):
             return deposit
 
         response = requests.post(
@@ -164,7 +164,7 @@ class ZenodoClient:
         return self._resolve(response)
 
     def discard(self, deposit: ZenodoResponse) -> None:
-        """Puts the deposit in a non-editable state by discarding all changes.
+        """Discards a draft deposit or pending draft changes.
 
         If the deposit's state is `unsubmitted`, the deposit is deleted.
         If the deposit's state is `inprogress`, the deposit is restored to
@@ -173,7 +173,7 @@ class ZenodoClient:
         Args:
             deposit: The deposit.
         """
-        if not _is_deposit_editable(deposit):
+        if not _is_deposit_draft(deposit):
             return
 
         response = requests.post(
@@ -195,7 +195,7 @@ class ZenodoClient:
         Returns:
             The updated deposit.
         """
-        deposit = self.make_editable(deposit)
+        deposit = self.make_draft(deposit)
         response = requests.put(
             f"{self.deposits}/{_get_deposit_id(deposit)}",
             headers=self.headers,

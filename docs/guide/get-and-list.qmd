@@ -25,7 +25,7 @@ Name your token `ZENODO_TOKEN` (for the production environment) or
 system keyring or as an environment variable.
 :::
 
-### Listing all deposits
+## Listing all deposits
 
 The `list` command retrieves all deposits associated with your Zenodo account.
 To list deposits in your Zenodo account, run:
