@@ -228,7 +228,8 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata, write_metadata,
+        Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
+        write_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier};
