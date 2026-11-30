@@ -147,9 +147,9 @@ flowchart TD
 The meaning of `--draft` compared to `--yes` has a difference and results in
 different outcomes. Making a draft with `--draft` means the user wants to view
 the deposit on Zenodo to confirm things before publishing. `--yes` is a flag
-that tells `update()` to publish without prompting for a confirmation, which
-doesn't mean anything when used with `--draft` (though nothing will happen if
-both are used together). This is mainly to ensure that a command wasn't ran
+that tells `publish()` to publish without prompting for a confirmation, which
+ignored if used together with `--draft` (i.e. the draft is prepared without
+prompting for publication). This is mainly to ensure that a command didn't run
 accidentally.
 
 While `is_draft()` is a `bool`, in the `true` case we output an error to
@@ -450,7 +450,7 @@ The signature is:
 
 ```rust
 impl Session {
-    pub fn create_deposit(self: &mut self, metadata: &Metadata) -> Result<&mut Self, Error>`
+    pub fn create_deposit(self: &mut self, metadata: &Metadata) -> Result<&mut Self, Error>
 }
 ```
 
@@ -478,7 +478,7 @@ The signature is:
 
 ```rust
 impl Session {
-    pub fn discard_deposit(self: mut self) -> Result<mut self, Error>
+    pub fn discard_deposit(&mut self) -> Result<&mut Self, Error>
 }
 ```
 
