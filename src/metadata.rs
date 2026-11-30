@@ -272,8 +272,8 @@ pub fn write_metadata(metadata: &Metadata, path: &Path) -> Result<(), Box<dyn Er
 
 /// Sets the version in an existing Zenodo TOML metadata file.
 ///
-/// Preserves other fields, comments, and formatting. The file only needs to
-/// be valid TOML; it does not need to contain complete deposit metadata.
+/// Preserves other fields, comments, and formatting. The file doesn't need
+/// to contain complete deposit metadata, it just needs to be a TOML file.
 ///
 /// # Arguments
 ///

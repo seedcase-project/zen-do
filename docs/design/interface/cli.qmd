@@ -117,7 +117,7 @@ the current working directory.
 
 The command preserves other metadata fields, comments, and formatting. It is
 useful in continuous release workflows for setting an explicit version before
-using `sync` or publishing. See the [guide](/docs/guide/set-version.qmd) for
+using `sync` or publishing. See the [guide](/docs/guide/publishing.qmd) for
 examples.
 
 ## {{< var planned >}} `update` {#cli-update}
