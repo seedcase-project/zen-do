@@ -63,10 +63,21 @@ impl Session {
         let host = if sandbox { "sandbox.zenodo" } else { "zenodo" };
         let url = reqwest::Url::parse(&format!("https://{host}.org/api/deposit/depositions"))?;
 
-        Ok(Session {
+        let mut session = Session {
             headers,
             url,
             connection: reqwest::blocking::Client::new(),
+            zendo_id: zendo_id.clone(),
+            deposit: None,
+        };
+
+        if let Some(id) = zendo_id {
+            session.get_deposit(&id)?;
+        }
+
+        Ok(session)
+    }
+
     /// Gets the deposit on Zenodo that matches the Zendo ID.
     ///
     /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
