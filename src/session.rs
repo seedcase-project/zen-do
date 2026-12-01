@@ -129,6 +129,8 @@ impl Session {
 
         self.deposit = match deposits.len() {
             0 => None,
+            // remove(0) removes and returns the first element and gives us ownership of it.
+            // `self.deposit` needs ownership. If we used `get(0)``, it would return a reference.
             1 => Some(deposits.remove(0)),
             n => {
                 return Err(format!(
