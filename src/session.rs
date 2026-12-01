@@ -211,7 +211,7 @@ mod tests {
     }
 
     #[test]
-    fn test_new_session_without_zendo_id() {
+    fn new_session_without_zendo_id() {
         let session = Session::new(false, "my_token", None).expect("Ok session");
 
         assert!(session.headers[header::AUTHORIZATION].is_sensitive());
@@ -225,7 +225,7 @@ mod tests {
     }
 
     #[test]
-    fn test_new_sandbox_session_without_zendo_id() {
+    fn new_sandbox_session_without_zendo_id() {
         let session = Session::new(true, "my_token", None).expect("Ok session");
 
         assert_eq!(
@@ -235,12 +235,12 @@ mod tests {
     }
 
     #[test]
-    fn test_new_session_rejects_invalid_token() {
+    fn new_session_rejects_invalid_token() {
         assert!(Session::new(true, "bad\ntoken", None).is_err());
     }
 
     #[test]
-    fn test_get_deposit_sends_the_expected_request() {
+    fn get_deposit_sends_the_expected_request() {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(GET)
@@ -261,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_deposit_with_no_match() {
+    fn get_deposit_with_no_match() {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(GET).path(PATH);
@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_deposit_with_one_match() {
+    fn get_deposit_with_one_match() {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(GET).path(PATH);
@@ -297,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_deposit_fails_with_two_matches() {
+    fn get_deposit_fails_with_two_matches() {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(GET).path(PATH);
@@ -316,7 +316,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_deposit_fails_with_error_status() {
+    fn get_deposit_fails_with_error_status() {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(GET).path(PATH);
@@ -334,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_deposit_fails_with_non_json_response() {
+    fn get_deposit_fails_with_non_json_response() {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(GET).path(PATH);
@@ -352,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_deposit_ignores_other_relation() {
+    fn get_deposit_ignores_other_relation() {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(GET).path(PATH);
@@ -375,7 +375,7 @@ mod tests {
     // relation "is identical to".
     #[test]
     #[ignore = "runs against the actual sandbox with the setup described in comments above."]
-    fn test_get_deposit_against_real_sandbox_with_a_match() {
+    fn get_deposit_against_real_sandbox_with_a_match() {
         let token = get_token(true).expect("Sandbox token is found");
         let session = Session::new(true, &token, Some(test_zendoid())).expect("new() succeeds.");
 
