@@ -67,9 +67,63 @@ impl Session {
             headers,
             url,
             connection: reqwest::blocking::Client::new(),
-            zendo_id,
-            deposit: None, // TODO: Change when get_deposit() is implemented.
-        })
+    /// Gets the deposit on Zenodo that matches the Zendo ID.
+    ///
+    /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
+    /// to search for deposits (including drafts) with the `ZendoId` in their
+    /// `related_identifiers`, and keeps those where the relation is
+    /// `isIdenticalTo`. Deserialises the Zenodo JSON response to a vector
+    /// of [`Deposit`]s. If one deposit is found, it is stored in `deposit`.
+    /// If none is found, the `deposit` is `None`.
+    ///
+    /// If the deposit is a draft, the draft is stored.
+    /// If the deposit has been published, the published record is stored.
+    /// If the deposit has been published and there's a new draft of it, the new
+    /// draft is stored. If the deposit has been published several times,
+    /// the newest version is stored.
+    ///
+    /// # Arguments
+    ///
+    /// - `zendo_id` (`&ZendoId`) - The Zendo ID of the deposit.
+    ///
+    /// # Errors
+    ///
+    /// Errors if the request to Zenodo fails, if Zenodo responds with an error
+    /// status (e.g., because of an invalid token), if the response can't be
+    /// parsed as a vector of deposits, or if more than one deposit matches the
+    /// Zendo ID.
+    fn get_deposit(&mut self, zendo_id: &ZendoId) -> Result<&mut Self, Box<dyn Error>> {
+        // See https://help.zenodo.org/guides/search/ for a guide to searching.
+        let query = format!("related.identifier:\"{}\"", zendo_id.to_urn());
+
+        let response = self
+            .connection
+            .get(self.url.clone())
+            .headers(self.headers.clone())
+            .query(&[("q", &query)])
+            .send()?
+            .error_for_status()?;
+
+        let mut deposits: Vec<Deposit> = serde_json::from_str(&response.text()?)?;
+
+        // I couldn't get Zenodo's search to only get deposits with a specific
+        // identifier *and* a specific relation, so I check the relation here
+        // instead.
+        deposits.retain(|deposit| deposit.has_zendo_id(zendo_id));
+
+        self.deposit = match deposits.len() {
+            0 => None,
+            1 => Some(deposits.remove(0)),
+            n => {
+                return Err(format!(
+                    "Found {n} deposits on Zenodo with the Zendo ID '{}'. Expected 0 or 1.",
+                    zendo_id.as_str()
+                )
+                .into());
+            }
+        };
+
+        Ok(self)
     }
 }
 
