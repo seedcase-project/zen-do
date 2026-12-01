@@ -78,9 +78,7 @@ impl Session {
             deposit: None,
         };
 
-        if let Some(id) = zendo_id {
-            session.get_deposit(&id)?;
-        }
+        session.get_deposit()?;
 
         Ok(session)
     }
@@ -100,18 +98,18 @@ impl Session {
     /// draft is stored. If the deposit has been published several times,
     /// the newest version is stored.
     ///
-    /// # Arguments
-    ///
-    /// - `zendo_id` (`&ZendoId`) - The `zendo_id` of the deposit from the TOML metadata file.
-    ///
     /// # Errors
     ///
     /// Errors if the request to Zenodo fails, if Zenodo responds with an error
     /// status (e.g., because of a wrong token), if the response can't be
     /// parsed as a vector of deposits, or if more than one deposit matches the
     /// `ZendoId`.
-    fn get_deposit(&mut self, zendo_id: &ZendoId) -> Result<&mut Self, Box<dyn Error>> {
+    fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         // See https://help.zenodo.org/guides/search/ for a guide to searching.
+        let Some(zendo_id) = &self.zendo_id else {
+            return Ok(self);
+        };
+
         let query = format!("related.identifier:\"{}\"", zendo_id.to_urn());
 
         let response = self
@@ -251,7 +249,8 @@ mod tests {
         });
 
         let mut session = mock_session(&server);
-        let result = session.get_deposit(&test_zendoid());
+        session.zendo_id = Some(test_zendoid());
+        let result = session.get_deposit();
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
@@ -269,7 +268,8 @@ mod tests {
         });
 
         let mut session = mock_session(&server);
-        let result = session.get_deposit(&test_zendoid());
+        session.zendo_id = Some(test_zendoid());
+        let result = session.get_deposit();
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
@@ -287,7 +287,8 @@ mod tests {
         });
 
         let mut session = mock_session(&server);
-        session.get_deposit(&test_zendoid()).expect("Ok session");
+        session.zendo_id = Some(test_zendoid());
+        session.get_deposit().expect("Ok session");
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
@@ -305,7 +306,8 @@ mod tests {
         });
 
         let mut session = mock_session(&server);
-        let result = session.get_deposit(&test_zendoid());
+        session.zendo_id = Some(test_zendoid());
+        let result = session.get_deposit();
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
@@ -324,7 +326,8 @@ mod tests {
         });
 
         let mut session = mock_session(&server);
-        let result = session.get_deposit(&test_zendoid());
+        session.zendo_id = Some(test_zendoid());
+        let result = session.get_deposit();
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
@@ -342,7 +345,8 @@ mod tests {
         });
 
         let mut session = mock_session(&server);
-        let result = session.get_deposit(&test_zendoid());
+        session.zendo_id = Some(test_zendoid());
+        let result = session.get_deposit();
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
@@ -360,9 +364,8 @@ mod tests {
         });
 
         let mut session = mock_session(&server);
-        session
-            .get_deposit(&test_zendoid())
-            .expect("Request succeeds");
+        session.zendo_id = Some(test_zendoid());
+        session.get_deposit().expect("Request succeeds");
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
