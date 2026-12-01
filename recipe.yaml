@@ -5,7 +5,7 @@ package:
   version: ${{ version }}
 source:
   url: https://github.com/seedcase-project/zen-do/archive/refs/tags/${{ version }}.tar.gz
-  sha256: 221730b1007a8cb4aa69f4b7a0bd1bd07e732c6326087ca23b2b32b5bc41a320
+  sha256: 2d1b34c1209f2f3a43f36a88e50cd47cc7669536f8b4c28857a1cabe17976631
 build:
   script:
     - cargo-bundle-licenses --format yaml --output ${SRC_DIR}/THIRDPARTY.yml
