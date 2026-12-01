@@ -143,10 +143,69 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use httpmock::{Method::GET, MockServer};
+
+    const PATH: &str = "/api/deposit/depositions";
+
+    // Simplified Zenodo search responses with 0, 1, and 2 deposits.
+    const NO_DEPOSITS: &str = "[]";
+
+    const ONE_DEPOSIT: &str = r#"[{
+            "id": 1, 
+            "links": {}, 
+            "files": [],
+            "metadata": {"related_identifiers": [
+                {"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"},
+                {"identifier": "other", "relation": "IsPartOf"}
+            ]}, 
+            "state": "inprogress", 
+            "submitted": false
+        }]"#;
+
+    const TWO_DEPOSITS: &str = r#"[{
+            "id": 1, 
+            "links": {}, 
+            "files": [],
+            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]}, 
+            "state": "inprogress", 
+            "submitted": false
+        },
+        {
+            "id": 2, 
+            "links": {},
+            "files": [], 
+            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]}, 
+            "state": "done", 
+            "submitted": true
+        }]"#;
+
+    const DEPOSIT_OTHER_RELATION: &str = r#"[{
+            "id": 1, 
+            "links": {}, 
+            "files": [],
+            "metadata": {"related_identifiers": [
+                {"identifier": "urn:zendo:user:test:output", "relation": "isReferencedBy"},
+                {"identifier": "other", "relation": "isIdenticalTo"}
+            ]}, 
+            "state": "inprogress", 
+            "submitted": false
+        }]"#;
+
+    // Mock session with test URL.
+    fn mock_session(server: &MockServer) -> Session {
+        let mut session = Session::new(true, "my_token", None).expect("Ok session");
+        session.url = reqwest::Url::parse(&server.url(PATH)).expect("ok URL");
+
+        session
+    }
+
+    fn test_zendoid() -> ZendoId {
+        ZendoId::try_from("user:test:output".to_string()).expect("ok Zendo ID")
+    }
 
     #[test]
     fn test_new_session_without_zendo_id() {
-        let session = Session::new(false, "my_token", None).expect("valid session");
+        let session = Session::new(false, "my_token", None).expect("Ok session");
 
         assert!(session.headers[header::AUTHORIZATION].is_sensitive());
         assert_eq!(session.headers[header::AUTHORIZATION], "Bearer my_token");
@@ -154,33 +213,152 @@ mod tests {
             session.url.as_str(),
             "https://zenodo.org/api/deposit/depositions"
         );
-        assert_eq!(session.zendo_id, None);
+        assert!(session.zendo_id.is_none());
+        assert!(session.deposit.is_none());
     }
 
     #[test]
-    fn test_new_sandbox_session_with_zendo_id() {
-        let id_str = "name:project:type";
-        let zendo_id = ZendoId::try_from(id_str.to_string()).expect("valid zendo_id");
-        let sandbox_session =
-            Session::new(true, "my_token", Some(zendo_id)).expect("valid session");
+    fn test_new_sandbox_session_without_zendo_id() {
+        let session = Session::new(true, "my_token", None).expect("Ok session");
 
-        assert!(sandbox_session.headers[header::AUTHORIZATION].is_sensitive());
         assert_eq!(
-            sandbox_session.headers[header::AUTHORIZATION],
-            "Bearer my_token"
-        );
-        assert_eq!(
-            sandbox_session.url.as_str(),
+            session.url.as_str(),
             "https://sandbox.zenodo.org/api/deposit/depositions"
-        );
-        assert_eq!(
-            sandbox_session.zendo_id.as_ref().map(ZendoId::as_str),
-            Some(id_str)
         );
     }
 
     #[test]
     fn test_new_session_rejects_invalid_token() {
         assert!(Session::new(true, "bad\ntoken", None).is_err());
+    }
+
+    #[test]
+    fn test_get_deposit_sends_the_expected_request() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET)
+                .path(PATH)
+                .header("authorization", "Bearer my_token")
+                .query_param("q", "related.identifier:\"urn:zendo:user:test:output\"");
+            then.status(200).body(NO_DEPOSITS);
+        });
+
+        let mut session = mock_session(&server);
+        let result = session.get_deposit(&test_zendoid());
+
+        // Ensure the mock received exactly one matching request.
+        mock.assert();
+
+        // get_deposit returns an "Ok" session, not an error.
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_get_deposit_with_no_match() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET).path(PATH);
+            then.status(200).body(NO_DEPOSITS);
+        });
+
+        let mut session = mock_session(&server);
+        let result = session.get_deposit(&test_zendoid());
+
+        // Ensure the mock received exactly one matching request.
+        mock.assert();
+
+        // get_deposit returns an "Ok" session, not an error.
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_get_deposit_with_one_match() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET).path(PATH);
+            then.status(200).body(ONE_DEPOSIT);
+        });
+
+        let mut session = mock_session(&server);
+        session.get_deposit(&test_zendoid()).expect("Ok session");
+
+        // Ensure the mock received exactly one matching request.
+        mock.assert();
+
+        let deposit = session.deposit.expect("Session has deposit");
+        assert_eq!(deposit.id, 1);
+    }
+
+    #[test]
+    fn test_get_deposit_fails_with_two_matches() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET).path(PATH);
+            then.status(200).body(TWO_DEPOSITS);
+        });
+
+        let mut session = mock_session(&server);
+        let result = session.get_deposit(&test_zendoid());
+
+        // Ensure the mock received exactly one matching request.
+        mock.assert();
+
+        let error = result.err().expect("two matches should error");
+
+        assert!(error.to_string().contains("Found 2 deposits"));
+    }
+
+    #[test]
+    fn test_get_deposit_fails_with_error_status() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET).path(PATH);
+            then.status(403).body(ONE_DEPOSIT);
+        });
+
+        let mut session = mock_session(&server);
+        let result = session.get_deposit(&test_zendoid());
+
+        // Ensure the mock received exactly one matching request.
+        mock.assert();
+
+        let error = result.err().expect("403 should error");
+        assert!(error.to_string().contains("403 Forbidden"));
+    }
+
+    #[test]
+    fn test_get_deposit_fails_with_non_json_response() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET).path(PATH);
+            then.status(200).body("not a json response");
+        });
+
+        let mut session = mock_session(&server);
+        let result = session.get_deposit(&test_zendoid());
+
+        // Ensure the mock received exactly one matching request.
+        mock.assert();
+
+        let error = result.err().expect("non-json should error");
+        assert!(error.is::<serde_json::Error>());
+    }
+
+    #[test]
+    fn test_get_deposit_ignores_other_relation() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(GET).path(PATH);
+            then.status(200).body(DEPOSIT_OTHER_RELATION);
+        });
+
+        let mut session = mock_session(&server);
+        session
+            .get_deposit(&test_zendoid())
+            .expect("Request succeeds");
+
+        // Ensure the mock received exactly one matching request.
+        mock.assert();
+        assert!(session.deposit.is_none());
     }
 }
