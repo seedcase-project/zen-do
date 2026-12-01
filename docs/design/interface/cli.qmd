@@ -51,7 +51,7 @@ matches the content of the metadata file using the `zendo_id`.
 ## {{< var wip >}} `sync` {#cli-sync}
 
 ```bash {filename="Terminal"}
-zen-do sync [METADATA_PATH] --to [FORMAT]
+zen-do sync --to <FORMAT> [METADATA_PATH]
 ```
 
 There are many different file formats and standards that contain similar or even

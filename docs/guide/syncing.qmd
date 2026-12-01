@@ -42,7 +42,7 @@ will be left unchanged.
 For example, to sync `CITATION.cff` with `.zenodo.toml`, run:
 
 ```bash {filename="Terminal"}
-zen-do sync path/to/.zenodo.toml --to citation-cff
+zen-do sync --to citation-cff path/to/.zenodo.toml
 ```
 
 If you omit the path to `.zenodo.toml`, it will default to `.zenodo.toml` in the
