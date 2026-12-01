@@ -1,3 +1,4 @@
+use crate::deposit::Deposit;
 use crate::metadata::ZendoId;
 use reqwest::header;
 use std::error::Error;
@@ -24,8 +25,9 @@ pub struct Session {
     pub zendo_id: Option<ZendoId>,
 
     /// The deposit from Zenodo. `None` if it hasn't been fetched or
-    /// wasn't found.
-    pub deposit: Option<String>, // TODO: Depends on #308
+    /// wasn't found. Note that `files` is empty for drafts, because Zenodo's
+    /// search doesn't include them.
+    pub deposit: Option<Deposit>,
 }
 
 impl Session {
