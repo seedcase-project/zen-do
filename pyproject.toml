@@ -9,7 +9,7 @@ dynamic = [
   "license",
   "keywords",
 ]
-name = "zen-do"
+name = "zen-do-cli"
 requires-python = ">=3.12"
 classifiers = [
   # How mature is this project? Common values are

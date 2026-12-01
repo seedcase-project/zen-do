@@ -19,6 +19,44 @@ releases we've made so far, along with what was changed within each release.
 Commits from bots, like `dependabot` or `pre-commit-ci`, are not included in the
 changelog.
 
+## [0.16.0](https://github.com/seedcase-project/zen-do/compare/0.15.1..0.16.0) - 2026-12-01
+
+### ✨ Features
+
+- Add `set-version` [#320](https://github.com/seedcase-project/zen-do/pull/320)
+  by [`@joelostblom`](https://github.com/joelostblom)
+  ([6f86bae](https://github.com/seedcase-project/zen-do/commit/6f86bae6b3f2982954981bda28e85561d685de39))
+
+### 📝 Documentation
+
+- Update install instructions with pixi and script
+  [#328](https://github.com/seedcase-project/zen-do/pull/328) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([2ed79c1](https://github.com/seedcase-project/zen-do/commit/2ed79c16f7429e1b7fd68a1ee2509992852a5ebb))
+- Add Rust interface design for `update()`
+  [#250](https://github.com/seedcase-project/zen-do/pull/250) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([c60698e](https://github.com/seedcase-project/zen-do/commit/c60698ef6ce291f626e2c5473f02d419a18cb6f8))
+- Simplify text of `fig-alt` in Mermaid diagrams
+  [#335](https://github.com/seedcase-project/zen-do/pull/335) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([e76cf96](https://github.com/seedcase-project/zen-do/commit/e76cf96e5a0574ed609e223c0f5ee78cb82beebd))
+- Match library design entries and align docs
+  [#337](https://github.com/seedcase-project/zen-do/pull/337) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([f16c759](https://github.com/seedcase-project/zen-do/commit/f16c7596310492dcaadaec2ddfda1a9939131516))
+- Switch argument order in guide to match help
+  [#339](https://github.com/seedcase-project/zen-do/pull/339) by
+  [`@joelostblom`](https://github.com/joelostblom)
+  ([3782363](https://github.com/seedcase-project/zen-do/commit/3782363c82371aa804cef579739395cf87fcbdf4))
+
+### 💄 Styling
+
+- Remove `inputs` Mermaid styling
+  [#334](https://github.com/seedcase-project/zen-do/pull/334) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([28d15ec](https://github.com/seedcase-project/zen-do/commit/28d15ecfcddbdd9a57145d2e78eb16cc50e4f87a))
+
 ## [0.15.1](https://github.com/seedcase-project/zen-do/compare/0.15.0..0.15.1) - 2026-11-30
 
 ### ♻️ Refactor
