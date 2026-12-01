@@ -85,7 +85,7 @@ impl Session {
         Ok(session)
     }
 
-    /// Gets the deposit on Zenodo that matches the Zendo ID.
+    /// Gets the deposit on Zenodo that matches the `ZendoId`.
     ///
     /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
     /// to search for deposits (including drafts) with the `ZendoId` in their
@@ -102,14 +102,14 @@ impl Session {
     ///
     /// # Arguments
     ///
-    /// - `zendo_id` (`&ZendoId`) - The Zendo ID of the deposit.
+    /// - `zendo_id` (`&ZendoId`) - The `zendo_id` of the deposit from the TOML metadata file.
     ///
     /// # Errors
     ///
     /// Errors if the request to Zenodo fails, if Zenodo responds with an error
-    /// status (e.g., because of an invalid token), if the response can't be
+    /// status (e.g., because of a wrong token), if the response can't be
     /// parsed as a vector of deposits, or if more than one deposit matches the
-    /// Zendo ID.
+    /// `ZendoId`.
     fn get_deposit(&mut self, zendo_id: &ZendoId) -> Result<&mut Self, Box<dyn Error>> {
         // See https://help.zenodo.org/guides/search/ for a guide to searching.
         let query = format!("related.identifier:\"{}\"", zendo_id.to_urn());
