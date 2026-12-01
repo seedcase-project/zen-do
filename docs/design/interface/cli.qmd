@@ -75,7 +75,7 @@ syncing between all possible pairs of formats.
 There are several different formats that we've encountered that would be useful
 to keep synchronized with the `.zenodo.toml` file, including:
 
-- {{< var wip >}} `.zenodo.json`: This is the file format that Zenodo looks for
+- {{< var done >}} `.zenodo.json`: This is the file format that Zenodo looks for
   in their existing [GitHub release to record
   integration](https://help.zenodo.org/docs/github/describe-software/). Both the
   JSON and TOML formats are equivalent in content.

@@ -21,10 +21,9 @@ zen-do when interacting with the Zenodo API will use this file and overwrite
 anything in the Zenodo deposit.
 
 ::: callout-note
-The metadata in the `.zenodo.toml` file can be synced to other formats, such as
-`.zenodo.json`, `_quarto.yml`, `pyproject.toml`, and `CITATION.cff` (filling in
-the relevant fields in those other formats) using the `sync` command. This
-command is the only command that takes other formats as input.
+The `sync` command uses `.zenodo.toml` as its source and creates or updates a
+target metadata file, such as `.zenodo.json` or `CITATION.cff`. See the [sync
+guide](/docs/guide/syncing.qmd) for current and planned targets.
 :::
 
 We use the design pattern of "one `.zenodo.toml` file for one Zenodo deposit",

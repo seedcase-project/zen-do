@@ -34,12 +34,10 @@ format when connecting to Zenodo via their [GitHub
 integration](https://help.zenodo.org/docs/github/) helps to simplify setting up
 that integration.
 
-Likewise, there are so many different formats for storing project metadata (e.g.
-[`CITATION.cff`](https://citation-file-format.github.io/),
-[`codemeta.json`](https://codemeta.github.io/)) that contain some of the
-necessary information for a Zenodo deposit (but not all). So zen-do helps to
-minimise how many files a user needs to maintain and edit manually when
-something changes by including conversion functionality.
+zen-do also syncs metadata to
+[`CITATION.cff`](https://citation-file-format.github.io/), which contains a
+subset of the information needed for a Zenodo deposit. The [sync
+guide](/docs/guide/syncing.qmd) lists supported and planned formats.
 
 ## Zenodo deposit information
 
