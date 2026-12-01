@@ -156,7 +156,7 @@ struct SetVersionArgs {
     version: String,
 
     /// The path to `.zenodo.toml`.
-    #[arg(long, short = 'f', default_value = ".zenodo.toml")]
+    #[arg(long, short = 'm', default_value = ".zenodo.toml")]
     metadata_path: PathBuf,
 }
 
