@@ -48,7 +48,7 @@ to query the Zenodo account for the deposit.
 ## {{< var done >}} `sync` {#cli-sync}
 
 ```bash {filename="Terminal"}
-zen-do sync [METADATA_PATH] --to [FORMAT]
+zen-do sync --to <FORMAT> [METADATA_PATH]
 ```
 
 There are many different file formats and standards that contain similar or even
