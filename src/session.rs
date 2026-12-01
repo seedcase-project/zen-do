@@ -74,7 +74,7 @@ impl Session {
             headers,
             url,
             connection: reqwest::blocking::Client::new(),
-            zendo_id: zendo_id.clone(),
+            zendo_id,
             deposit: None,
         };
 
