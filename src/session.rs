@@ -34,7 +34,9 @@ impl Session {
     /// Creates a new session for sending requests to Zenodo.
     ///
     /// Sets up the authorisation header, the depositions URL, and a reusable
-    /// connection/client.
+    /// connection/client. If a `zendo_id` is given, it also gets the matching
+    /// deposit from Zenodo. Without a `zendo_id`, no request is sent and
+    /// `deposit` is `None`.
     ///
     /// # Arguments
     ///
@@ -45,7 +47,10 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// Errors if the token can't be used as a header value.
+    /// Errors if the token can't be used as a header value. If a `ZendoId` is
+    /// given, it also errors if the request to Zenodo fails, if Zenodo responds
+    /// with an error status, if the response can't be parsed as a vector of
+    /// deposits, or if more than one deposit matches the Zendo ID.
     pub fn new(
         sandbox: bool,
         token: &str,
