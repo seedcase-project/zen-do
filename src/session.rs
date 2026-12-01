@@ -158,43 +158,43 @@ mod tests {
     const NO_DEPOSITS: &str = "[]";
 
     const ONE_DEPOSIT: &str = r#"[{
-            "id": 1, 
-            "links": {}, 
+            "id": 1,
+            "links": {},
             "files": [],
             "metadata": {"related_identifiers": [
                 {"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"},
                 {"identifier": "other", "relation": "IsPartOf"}
-            ]}, 
-            "state": "inprogress", 
+            ]},
+            "state": "inprogress",
             "submitted": false
         }]"#;
 
     const TWO_DEPOSITS: &str = r#"[{
-            "id": 1, 
-            "links": {}, 
+            "id": 1,
+            "links": {},
             "files": [],
-            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]}, 
-            "state": "inprogress", 
+            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]},
+            "state": "inprogress",
             "submitted": false
         },
         {
-            "id": 2, 
+            "id": 2,
             "links": {},
-            "files": [], 
-            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]}, 
-            "state": "done", 
+            "files": [],
+            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]},
+            "state": "done",
             "submitted": true
         }]"#;
 
     const DEPOSIT_OTHER_RELATION: &str = r#"[{
-            "id": 1, 
-            "links": {}, 
+            "id": 1,
+            "links": {},
             "files": [],
             "metadata": {"related_identifiers": [
                 {"identifier": "urn:zendo:user:test:output", "relation": "isReferencedBy"},
                 {"identifier": "other", "relation": "isIdenticalTo"}
-            ]}, 
-            "state": "inprogress", 
+            ]},
+            "state": "inprogress",
             "submitted": false
         }]"#;
 
