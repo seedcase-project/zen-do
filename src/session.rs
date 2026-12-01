@@ -142,6 +142,8 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use crate::get_token::get_token;
+
     use super::*;
     use httpmock::{Method::GET, MockServer};
 
@@ -360,5 +362,19 @@ mod tests {
         // Ensure the mock received exactly one matching request.
         mock.assert();
         assert!(session.deposit.is_none());
+    }
+
+    // Checks that the real API accepts our token and query and that the response
+    // can be parsed. Needs exactly one deposit in the token's owner's sandbox
+    // account with the related identifier "urn:zendo:user:test:output" and
+    // relation "is identical to".
+    #[test]
+    #[ignore = "runs against the actual sandbox with the setup described in comments above."]
+    fn test_get_deposit_against_real_sandbox_with_a_match() {
+        let token = get_token(true).expect("Sandbox token is found");
+        let session = Session::new(true, &token, Some(test_zendoid())).expect("new() succeeds.");
+
+        // Check that a deposit is found and stored.
+        assert!(session.deposit.is_some());
     }
 }
