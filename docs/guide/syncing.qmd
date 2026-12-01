@@ -5,13 +5,17 @@ description: |
 order: 2
 ---
 
+The `.zenodo.toml` file contains metadata about a deposit on Zenodo. Other
+metadata files can also describe deposits, such as
+
+- [`.zenodo.json`](https://help.zenodo.org/docs/github/describe-software/zenodo-json/),
+or contain similar metadata about a project alongside other information, such as
+- [`CITATION.cff`](https://citation-file-format.github.io/) or
+- [`pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/).
+
 zen-do uses `.zenodo.toml` as the source of truth for your deposit metadata. The
 `sync` command copies that metadata to a target file.
-
-## Format support
-
-Only formats marked {{< var done >}} (Completed) are available with `--to`.
-Formats marked {{< var planned >}} (Planned) are not yet supported.
+The following formats are supported or planned to be supported:
 
   | Status                | Format                                                                                      | `--to` value       |
   | --------------------- | ------------------------------------------------------------------------------------------- | ------------------ |
@@ -23,8 +27,6 @@ Formats marked {{< var planned >}} (Planned) are not yet supported.
   | {{< var planned >}}   | [`DESCRIPTION`](https://r-pkgs.org/description.html)                                        | `description`      |
 
   : Supported metadata formats for syncing.
-
-## Run `sync`
 
 zen-do expects the target metadata file (i.e., the file you want to sync the
 `.zenodo.toml` metadata to) to be in the same folder as `.zenodo.toml`. If the
