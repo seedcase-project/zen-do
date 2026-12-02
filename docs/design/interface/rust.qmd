@@ -50,8 +50,8 @@ is a (mostly) simple `POST` request to the `discard` endpoint.
 %%|   Diagram showing the flow of input and output through the CLI function.
 
 flowchart TD
-    sandbox[/"--sandbox"/]:::inputs
-    metadata_path[/"[metadata_path]"/]:::inputs
+    sandbox[/"--sandbox"/]
+    metadata_path[/"[metadata_path]"/]
     token["get_token()"]
     session[("Session::new()")]
     read_metadata["read_metadata()"]
@@ -80,8 +80,6 @@ flowchart TD
       output
 
     decision_draft -->|false| output
-
-    classDef inputs fill:lightgray,stroke-width:3px
 ```
 
 ### {{< var wip >}} `get()` {#cli-get}
@@ -248,9 +246,7 @@ traits are applied to each of the formats structs, e.g. for `CitationCff` or
 %%|   metadata synced to a format is joined with the 'old' metadata in that
 %%|   format.
 %%| fig-alt: >-
-%%|   Diagram showing the flow of input and output from input to output. There
-%%|   are various shapes for each box, which is described at the top of the
-%%|   document.
+%%|   Diagram showing the flow of input and output from input to output.
 
 flowchart TD
     metadata_path[/"[metadata_path]"/]
@@ -272,34 +268,127 @@ flowchart TD
       output
 ```
 
+### {{< var wip >}} `update()` {#cli-update}
+
+Like with [`publish()`](#cli-publish), `--draft` and `--yes` mean slightly
+different things.
+
+```{mermaid}
+%%| label: fig-update-cli
+%%| fig-cap: "The flow of input and output through the `update()` CLI function."
+%%| fig-alt: >-
+%%|   Diagram showing the flow of input and output from input to output.
+
+flowchart TD
+    draft[/"--draft"/]
+    yes[/"--yes"/]
+    sandbox[/"--sandbox"/]
+    metadata_path[/"[metadata-path]"/]
+
+    token["get_token()"]
+    session[("Session::new()")]
+    has_deposit["has_deposit()"]
+    confirm_publish["confirm_publish()"]
+    read_metadata["read_metadata()"]
+    metadata[("Metadata {...}")]
+    is_draft["is_draft()"]
+    as_draft["as_draft()"]
+    update_deposit["update_deposit()"]
+    publish["publish_deposit()"]
+    discard_deposit["discard_deposit()"]
+    output[/"Deposit<br>or nothing"/]
+
+    decision_publish{"publish?"}
+    decision_make_draft{"make draft?"}
+    decision_is_draft{"is_draft?"}
+
+    sandbox --> token
+    sandbox & token -->
+      session
+
+    draft -->
+      decision_make_draft -->|true| output
+
+    session -->
+      has_deposit -->
+      is_draft -->
+      decision_is_draft -->|false| as_draft
+
+    decision_is_draft --> |true| update_deposit
+
+    as_draft & metadata -->
+      update_deposit -->
+      decision_make_draft -->|false| decision_publish
+
+    decision_publish -->|true| publish -->
+      output
+
+    metadata_path -->
+      read_metadata -->
+      metadata
+
+    metadata -->|add ID| session
+
+    yes -->
+      confirm_publish -->
+      decision_publish -->|false| discard_deposit -->
+      output
+```
+
 ## Library code
 
 This section describes the non-CLI library interface, which the CLI functions
 use internally use. They are higher-level descriptions, mainly here to provide
 function signatures as well as some reasons for their design (if needed).
 
-`enum ToFormats`
+### `ToFormats` {#lib-toformats}
 
-:   This `enum` contains a listing of all the different the different formats we
-    sync to as received from the `--to` arg, as listed in the
-    [CLI](cli.qmd#cli-sync) page.
+This is an enum:
 
-`trait from(metadata: &Metadata) -> Self`
+```rust
+enum ToFormats
+```
 
-:   This uses the built-in `From` trait to build
-    [`from()`](https://doc.rust-lang.org/std/convert/trait.From.html) `impl`
-    methods on the different format structs. For example, for `CitationCff` it
-    could be `impl From<&Metadata> for CitationCff`.
+This `enum` contains a listing of all the different the different formats we
+sync to as received from the `--to` arg, as listed in the
+[CLI](cli.qmd#cli-sync) page.
 
-`Metadata {...}`
+### `from()` {#lib-from}
 
-:   This contains the metadata from the Zenodo TOML file, e.g. `.zenodo.toml`.
-    Will eventually form the deposit's
-    [`metadata`](https://developers.zenodo.org/?shell#depositions) field.
+The signature is:
 
-`read_metadata(path: &Path) -> Result<Metadata, Error>`
+```rust
+impl From<&Metadata> for FORMAT {
+    fn from(metadata: &Metadata) -> Self
+}
+```
 
-:   Reads the Zenodo TOML file, e.g. `.zenodo.toml`.
+This uses the built-in `From` trait to build
+[`from()`](https://doc.rust-lang.org/std/convert/trait.From.html) `impl` methods
+on the different format structs (shown as `FORMAT` in the signature). For
+example, for `CitationCff` it could be `impl From<&Metadata> for CitationCff`.
+
+### `Metadata {...}` {#lib-metadata}
+
+This is a struct:
+
+```rust
+pub struct Metadata {...}
+```
+
+This contains the metadata from the Zenodo TOML file, e.g. `.zenodo.toml`. Will
+eventually form the deposit's
+[`metadata`](https://developers.zenodo.org/?shell#depositions) field.
+
+### `read_metadata()` {#lib-read-metadata}
+
+The signature is:
+
+```rust
+pub fn read_metadata(path: &Path) -> Result<Metadata, Error> {
+```
+
+Reads the Zenodo TOML file, e.g. `.zenodo.toml`.
 
 ### `sync_format()`
 
@@ -319,9 +408,7 @@ fn sync_format<T>(metadata: &Metadata) -> Result<(), Error>;
 %%|   function. 'New' metadata synced to a format is joined with the 'old'
 %%|   metadata in that format.
 %%| fig-alt: >-
-%%|   Diagram showing the flow of input and output from input to output. There
-%%|   are various shapes for each box, which is described at the top of the
-%%|   document.
+%%|   Diagram showing the flow of input and output from input to output.
 
 flowchart TD
     metadata[("Metadata {...}")]
@@ -379,38 +466,67 @@ deposit should be published. The value of `yes` comes from the `--yes` CLI
 option and will only be the output if `yes` is given via the `--yes` flag (e.g.
 is `true`).
 
-<!-- TODO: Confirm whether response contains the deposit, then it can be added to `Deposit` -->
+### `Deposit {...}` {#lib-deposit}
 
-`Deposit {...}`
+This is a struct:
 
-:   A struct that represents the JSON response received from Zenodo. Mainly
-    needed for updating the `deposit.metadata` object and for the `deposit.id`
-    fields. The Zenodo deposit fields are listed on
-    [Zenodo](https://developers.zenodo.org/?shell#entities). Some fields are not
-    converted from the Zenodo JSON representation to our `Deposit` struct as
-    they aren't needed by zen-do nor needed during communication with the Zenodo
-    API. Specifically `doi_url`, `created`, `modified`, and `title` are not
-    kept.
+```rust
+pub struct Deposit {...}
+```
 
-`get_token(sandbox: bool) -> Result<String, Error>`
+A struct that represents the JSON response received from Zenodo. Mainly needed
+for updating the `deposit.metadata` object and for the `deposit.id` fields. The
+Zenodo deposit fields are listed on
+[Zenodo](https://developers.zenodo.org/?shell#entities). Some fields are not
+converted from the Zenodo JSON representation to our `Deposit` struct as they
+aren't needed by zen-do nor needed during communication with the Zenodo API.
+Specifically `doi_url`, `created`, `modified`, and `title` are not kept.
 
-:   As described in the [CLI](cli.qmd) page, this gets the token from either the
-    keyring or from the env variables.
+### `get_token()` {#lib-get-token}
 
-`Session {header, url, connection, zendo_id, deposit}`
+The signature is:
 
-:   The struct acts as a container to hold everything necessary for all the
-    various functions that it is used by. It contains the information needed to
-    connect to Zenodo, to send a request, as well as the details from the
-    request. This object is used with
-    [reqwest](https://docs.rs/reqwest/latest/reqwest/) to build and send the
-    request to the [Zenodo API](https://developers.zenodo.org/?shell#rest-api).
-    Since `zen-do` doesn't send many requests to Zenodo and because the requests
-    are fairly simple, they are sent synchronously. That way we don't need to
-    set up any `async` structures. The `connection` field will hold the
-    `reqwest::blocking::Client::new()` object, where `blocking` is what sets the
-    synchronous connection. The fields `zendo_id` and `deposit` are `Option`
-    types.
+```rust
+pub fn get_token(sandbox: bool) -> Result<String, Error>
+```
+
+As described in the [CLI](cli.qmd) page, this gets the token from either the
+keyring or from the env variables.
+
+### `Session {...}` {#lib-session}
+
+This is a struct:
+
+```rust
+Session {header, url, connection, zendo_id, deposit}
+```
+
+The struct acts as a container to hold everything necessary for all the various
+functions that it is used by. It contains the information needed to connect to
+Zenodo, to send a request, as well as the details from the request. This object
+is used with [reqwest](https://docs.rs/reqwest/latest/reqwest/) to build and
+send the request to the [Zenodo
+API](https://developers.zenodo.org/?shell#rest-api). Since `zen-do` doesn't send
+many requests to Zenodo and because the requests are fairly simple, they are
+sent synchronously. That way we don't need to set up any `async` structures. The
+`connection` field will hold the `reqwest::blocking::Client::new()` object,
+where `blocking` is what sets the synchronous connection. The fields `zendo_id`
+and `deposit` are `Option` types.
+
+### `Session::as_draft()` {#lib-as-draft}
+
+The signature is:
+
+```rust
+impl Session {
+    pub fn as_draft(&mut self) -> Result<&mut Self, Error>
+}
+```
+
+This converts the deposit into an [editable
+state](https://developers.zenodo.org/?shell#edit), i.e. a draft. Sends a post
+request and then needs to take the response and add it to the `Session.deposit`
+field.
 
 ### `Session::add_files()` {#lib-add-files}
 
@@ -593,41 +709,77 @@ repeated requests. Importantly, the main purpose for getting and assigning the
 `token` will be added to the header, which will be added to the `reqwest`
 connection field.
 
-`trait left_join(self, right: Option<Self>) -> Self`
+### `left_join()` {#lib-left-join}
 
-:   This trait will be used to create methods on all of the different format
-    structs. This allows a variety of formats (e.g. `CitationCff`) to be used
-    without writing new code for each of those formats. Left join means that all
-    the fields in the left hand side (`self`) are kept and any that are missing
-    from the right hand side (`right`) are merged into it. This enables any
-    values added to an existing file, e.g. `CITATION.cff`, to be kept when
-    joined over. If nothing exists on the right side, the left side is output
-    without any changes.
+The signature is:
 
-`trait const PATH: &Path`
+```rust
+pub trait LeftJoin {
+    fn left_join(self, old_format: Option<Self>) -> Self;
+}
+```
 
-:   This [associated
-    constant](https://doc.rust-lang.org/reference/items/associated-items.html)
-    as a trait applied to the different format structs is used internally in
-    `read()` and `write()` to point to the correct locations of the output
-    format types. For example, with the enum `ToFormat::CitationCff`, the path
-    to this file should be `CITATION.cff`, in the same folder as where the
-    `metadata_path` is found.
+This trait will be used to create methods on all of the different format
+structs. This allows a variety of formats (e.g. `CitationCff`) to be used
+without writing new code for each of those formats. Left join means that all the
+fields in the left hand side (`self`) are kept and any that are missing from the
+right hand side (`right`) are merged into it. This enables any values added to
+an existing file, e.g. `CITATION.cff`, to be kept when joined over. If nothing
+exists on the right side, the left side is output without any changes.
 
-`trait read() -> Result<Option<Self>, Error>`
+### `FormatFileName` {#lib-file-name}
 
-:   Like `left_join()` above, this trait as an `impl` method on the format
-    structs reads any existing file that is present. If no file is present, it
-    will output `None`. Uses the `PATH` const to read the right path location.
+This is an associated constant:
 
-`trait write(self) -> Result<(), Error>`
+```rust
+pub trait FormatFileName {
+    const FILE_NAME: &str;
+}
+```
 
-:   Like `left_join()` and `read()` above, this trait as an `impl` method on the
-    format structs writes the format to any file. It uses the `PATH` const. It
-    will overwrite the contents of the file, though with `left_join()` it will
-    maintain any details not found in the `Metadata`.
+This [associated
+constant](https://doc.rust-lang.org/reference/items/associated-items.html) as a
+trait applied to the different format structs is used internally in `read()` and
+`write()` to point to the correct locations of the output format types. For
+example, with the enum `ToFormat::CitationCff`, the path to this file should be
+`CITATION.cff`, in the same folder as where the `metadata_path` is found.
 
-`ZendoId`
+### `read()` {#lib-read-format}
 
-:   This type contains the `zendo_id` value from the Zenodo TOML file, e.g.
-    `.zenodo.toml`.
+The signature is:
+
+```rust
+pub trait Read {
+    fn read(parent: &Path) -> Result<Option<Self>, Error>
+}
+```
+
+Like `left_join()` above, this trait as an `impl` method on the format structs
+reads any existing file that is present. If no file is present, it will output
+`None`. Uses the `PATH` const to read the right path location.
+
+### `write()` {#lib-write-format}
+
+The signature is:
+
+```rust
+pub trait Write {
+    fn write(self, parent: &Path) -> Result<(), Error>
+}
+```
+
+Like `left_join()` and `read()` above, this trait as an `impl` method on the
+format structs writes the format to any file. It uses the `PATH` const. It will
+overwrite the contents of the file, though with `left_join()` it will maintain
+any details not found in the `Metadata`.
+
+### `ZendoId` {#lib-zendoid}
+
+This is a struct:
+
+```rust
+pub struct ZendoId
+```
+
+This type contains the `zendo_id` value from the Zenodo TOML file, e.g.
+`.zenodo.toml`.
