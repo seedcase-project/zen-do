@@ -175,7 +175,7 @@ fn write_init(path: &Path) -> Result<(), Box<dyn Error>> {
     let toml_str = Metadata::toml_example();
     fs::write(path, toml_str)?;
     Ok(())
-  
+
 /// Create a `.zenodo.toml` file with all deposit metadata fields
 ///
 /// # Arguments
