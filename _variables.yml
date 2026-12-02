@@ -1,3 +1,14 @@
 done: '[{{< fa check-circle size="l" title="Completed" >}}]{style="color: #47DC76"}'
 wip: '[{{< fa hammer size="l" title="In progress" >}}]{style="color: #7647DC"}'
 planned: '[{{< fa map size="l" title="Planned" >}}]{style="color: #ADADAD"}'
+
+zenodo-terms:
+  deposit: >-
+    The files and metadata uploaded to Zenodo for a research output.
+    Publishing a deposit creates a record.
+  draft: >-
+    An unpublished deposit or a working copy containing unpublished changes
+    to a published record.
+  record: >-
+    A published version of a deposit with its own DOI. Its metadata can be
+    updated without creating a new version.

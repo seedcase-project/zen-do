@@ -17,9 +17,9 @@ package.
 
   | Object             | Description                                                                                                           |
   | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-  | deposit(s)         | A Zenodo deposit is the combined set of files and metadata uploaded to Zenodo. When published, it becomes a record.   |
-  | draft deposit(s)   | A draft is an unpublished deposit or a working copy containing unpublished changes to a published record.             |
-  | record(s)          | A Zenodo record is a deposit that has been permanently published and assigned a DOI.                                  |
+  | deposit(s)         | {{< var zenodo-terms.deposit >}}                                                                                     |
+  | draft(s)           | {{< var zenodo-terms.draft >}}                                                                                       |
+  | record(s)          | {{< var zenodo-terms.record >}}                                                                                      |
   | metadata           | The metadata for a deposit, kept within `.zenodo.toml`, see the [Inputs](/docs/design/interface/inputs.qmd) page.     |
   | file(s)            | The files to add to a deposit.                                                                                        |
   | format             | The file formats for the Zenodo metadata file(s) to sync between.                                                     |
