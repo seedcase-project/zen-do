@@ -43,8 +43,9 @@ publishing Zenodo deposits from a metadata file and your existing research files
   file](docs/design/interface/inputs.qmd) for preparing your project to be
   published on Zenodo.
 - Manage your project on your Zenodo account from the terminal.
-- Sync metadata between formats such as `.zenodo.toml`, `.zenodo.json`,
-  `_quarto.yml`, `pyproject.toml`, and `CITATION.cff`.
+- Sync metadata from `.zenodo.toml` to formats such as `.zenodo.json` and
+  `CITATION.cff`. See the [sync guide](/docs/guide/syncing.qmd) for supported
+  and planned formats.
 - Publish and update projects from the terminal.
 :::::::
 :::::
