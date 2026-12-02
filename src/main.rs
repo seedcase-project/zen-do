@@ -2,8 +2,10 @@
 
 use clap::{Args, Parser, Subcommand};
 use std::error::Error;
+use std::fs;
 use std::path::{Path, PathBuf};
-use zen_do::metadata::{read_metadata, write_init};
+use toml_example::TomlExample;
+use zen_do::metadata::{Metadata, read_metadata};
 use zen_do::sync::{ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -145,6 +147,22 @@ struct SyncArgs {
     to: ToFormats,
 }
 
+/// Initiates a TOML file with comments and default Zenodo metadata.
+///
+/// # Arguments
+///
+/// - `path`: The path to the file to save the `metadata`.
+///
+/// # Errors
+///
+/// Errors when writing to file, such as if there is a problem with the file
+/// itself or where it will be saved.
+fn write_init(path: &Path) -> Result<(), Box<dyn Error>> {
+    let toml_str = Metadata::toml_example();
+    fs::write(path, toml_str)?;
+    Ok(())
+}
+
 /// Create a `.zenodo.toml` file with all deposit metadata fields
 ///
 /// # Arguments
@@ -155,7 +173,7 @@ struct SyncArgs {
 ///
 /// Errors when writing to file, such as if there is a problem with the file
 /// itself or where it will be saved.
-pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
+fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
     // makes any relative path explicit
     let path = std::fs::canonicalize(&args.path)?;
 
