@@ -4,7 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use zen_do::metadata::{Metadata, read_metadata, set_version, write_metadata};
+use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
 use zen_do::sync::{ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -169,7 +169,7 @@ struct SetVersionArgs {
 ///
 /// Errors when writing to file, such as if there is a problem with the file
 /// itself or where it will be saved.
-pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
+fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
     // makes any relative path explicit
     let path = std::fs::canonicalize(&args.path)?;
 
@@ -179,16 +179,7 @@ pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
         return Err("A `.zenodo.toml` file already exists in this directory.".into());
     }
 
-    // Rust cannot display a PathBuf, so we need to convert it to a str. A str
-    // is restricted to utf-8.
-    let project_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or("Current directory contains unsupported characters")?;
-
-    let metadata = Metadata::new(project_name);
-
-    write_metadata(&metadata, &metadata_path)?;
+    write_metadata_example(&metadata_path)?;
 
     Ok(())
 }
@@ -267,7 +258,8 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
+        Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
+        write_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier};
@@ -292,8 +284,10 @@ mod tests {
         // Remove placeholder:
         let contents = std::fs::read_to_string(&metadata_path).unwrap();
         let contents = contents
-            .replace("<github-org>", "my-org")
-            .replace("<output-type>", "docs");
+            .replace("<github-user>", "my-org")
+            .replace("<repo-name>", "zen-do")
+            .replace("<output-type>", "docs")
+            .replace("relation = \"\"", "relation = \"isIdenticalTo\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
@@ -307,11 +301,13 @@ mod tests {
     #[test]
     fn test_init_command_with_prior_file() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let metadata_path = temp_dir.path().join(".zenodo.toml");
 
-        // Create an existing metadata file.
-        std::fs::write(&metadata_path, "").unwrap();
+        let (metadata_path, _) = create_zenodo_toml(temp_dir.path());
 
+        // 1. Was the file created?
+        assert!(metadata_path.is_file());
+
+        // 2. Fail to write new .zenodo.toml
         assert!(
             init(&InitArgs {
                 path: temp_dir.path().to_path_buf(),
