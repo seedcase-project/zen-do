@@ -5,6 +5,7 @@ use std::convert::TryFrom;
 use std::error::Error;
 use std::fs;
 use std::path::Path;
+use toml_example::TomlExample;
 
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
@@ -46,9 +47,9 @@ impl TryFrom<String> for ZendoId {
 
         if components
             .iter()
-            .any(|part| matches!(*part, "<github-org>" | "<output-type>"))
+            .any(|part| matches!(*part, "<github-user>" | "<repo-name>" | "<output-type>"))
         {
-            return Err("The field `zendo_id` in the Zenodo TOML file cannot contain placeholder values (e.g., `<github-org>`). Please fill them in with actual values.".into());
+            return Err("The field `zendo_id` in the Zenodo TOML file cannot contain placeholder values (e.g., `<github-user>`). Please fill them in with actual values.".into());
         }
 
         let correct_characters = components.iter().all(|part| {
@@ -64,35 +65,36 @@ impl TryFrom<String> for ZendoId {
     }
 }
 
-/// Type representing Zenodo metadata.
-#[derive(Debug, Deserialize, Serialize, PartialEq, Default)]
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
 pub struct Metadata {
     /// The title of the deposit.
     pub title: String,
+
+    /// Optional version label of the deposit. Any string is accepted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 
     // TODO: Create an UploadType enum.
     /// The type of the deposit.
     pub upload_type: String,
 
-    /// The zen-do identifier that identifies whether a deposit can be tracked
-    /// by zen-do.
+    /// This is a required ID for zen-do.
+    #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
     pub zendo_id: ZendoId,
 
     // TODO: Don't allow empty vec, NonEmptyVec?
     /// The creators of the deposit.
+    #[toml_example(default = creators, nesting)]
     pub creators: Vec<Creator>,
 
     /// Identifiers related to the deposit.
+    #[toml_example(default = related_identifiers, nesting)]
     pub related_identifiers: Vec<RelatedIdentifier>,
 }
 
 impl ZendoId {
     const PREFIX: &str = "urn:zendo:";
-    // Only used for writing with init - compiler will not read a placeholder
-    #[must_use]
-    pub fn placeholder(project_name: &str) -> Self {
-        Self(format!("<github-org>:{project_name}:<output-type>"))
-    }
+
     // Method that returns a reference to the inner string without copying it.
     #[must_use]
     pub fn as_str(&self) -> &str {
@@ -105,22 +107,11 @@ impl ZendoId {
     }
 }
 
-impl Metadata {
-    #[must_use]
-    pub fn new(project_name: &str) -> Self {
-        Self {
-            zendo_id: ZendoId::placeholder(project_name),
-            creators: vec![Creator::default()],
-            related_identifiers: vec![RelatedIdentifier::default()],
-            ..Default::default()
-        }
-    }
-}
-
 /// The type containing the details of the creator/author of a Zenodo deposit.
-#[derive(Debug, Deserialize, Serialize, PartialEq, Default)]
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
 pub struct Creator {
     /// The full name of the creator/author.
+    #[toml_example(default = "your-name-here")]
     pub name: String,
 
     /// The (primary) affiliation of the creator/author.
@@ -131,7 +122,7 @@ pub struct Creator {
 }
 
 /// Model representing an identifier related to a Zenodo deposit.
-#[derive(Debug, Deserialize, Serialize, PartialEq, Default)]
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
 #[serde(try_from = "RelatedIdentifierCheck")]
 pub struct RelatedIdentifier {
     /// The value of the identifier (meaning, the identifier itself).
@@ -198,6 +189,7 @@ struct RelatedIdentifierCheck {
     pub scheme: Option<String>,
 }
 
+// Users cannot manually set an "urn:zendo:..." identifiers
 impl TryFrom<RelatedIdentifierCheck> for RelatedIdentifier {
     type Error = String;
 
@@ -266,6 +258,50 @@ pub fn write_metadata(metadata: &Metadata, path: &Path) -> Result<(), Box<dyn Er
     Ok(())
 }
 
+/// Initiates a TOML file with comments and default Zenodo metadata.
+///
+/// # Arguments
+///
+/// - `path`: The path to the file to save the `metadata`.
+///
+/// # Errors
+///
+/// Errors when writing to file, such as if there is a problem with the file
+/// itself or where it will be saved.
+#[doc(hidden)]
+pub fn write_metadata_example(path: &Path) -> Result<(), Box<dyn Error>> {
+    let toml_str = Metadata::toml_example();
+    fs::write(path, toml_str)?;
+    Ok(())
+}
+
+/// Sets the version in an existing Zenodo TOML metadata file.
+///
+/// Preserves other fields, comments, and formatting. The file doesn't need
+/// to contain complete deposit metadata, it just needs to be a TOML file.
+///
+/// # Arguments
+///
+/// - `version`: The version label to set, without restricting its format.
+/// - `path`: The path to the TOML metadata file.
+///
+/// # Errors
+///
+/// Returns an error if the file cannot be read, parsed as TOML, or written.
+pub fn set_version(version: &str, path: &Path) -> Result<(), Box<dyn Error>> {
+    let contents = fs::read_to_string(path)?;
+    let mut document = contents.parse::<toml_edit::DocumentMut>()?;
+    let mut version_value = toml_edit::Value::from(version);
+
+    if let Some(existing) = document.get("version").and_then(toml_edit::Item::as_value) {
+        *version_value.decor_mut() = existing.decor().clone();
+    }
+
+    document["version"] = toml_edit::Item::Value(version_value);
+    fs::write(path, document.to_string())?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     // To import all code from above in this file.
@@ -311,6 +347,46 @@ mod tests {
 
         assert!(write_result.is_ok());
         assert_eq!(example, actual.unwrap());
+    }
+
+    #[test]
+    fn set_version_preserves_other_fields_and_comments() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        let original = "# Metadata\nversion = \"old\" # Release label\nlicense = \"mit\"\n";
+        fs::write(&metadata_path, original).unwrap();
+
+        set_version("1.2.3", &metadata_path).unwrap();
+
+        assert_eq!(
+            fs::read_to_string(&metadata_path).unwrap(),
+            "# Metadata\nversion = \"1.2.3\" # Release label\nlicense = \"mit\"\n"
+        );
+    }
+
+    #[test]
+    fn set_version_adds_a_root_field() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        fs::write(&metadata_path, "[custom]\nversion = \"nested\"\n").unwrap();
+
+        set_version("nightly build", &metadata_path).unwrap();
+
+        let contents = fs::read_to_string(&metadata_path).unwrap();
+        let updated: toml::Value = toml::from_str(&contents).unwrap();
+        assert_eq!(updated["version"].as_str(), Some("nightly build"));
+        assert_eq!(updated["custom"]["version"].as_str(), Some("nested"));
+    }
+
+    #[test]
+    fn set_version_leaves_invalid_toml_untouched() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        let original = "title = \"unterminated\n";
+        fs::write(&metadata_path, original).unwrap();
+
+        assert!(set_version("1.2.3", &metadata_path).is_err());
+        assert_eq!(fs::read_to_string(&metadata_path).unwrap(), original);
     }
 
     #[test]

@@ -3,7 +3,8 @@
 use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use zen_do::metadata::{Metadata, read_metadata, write_metadata};
+use std::process::ExitCode;
+use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
 use zen_do::sync::{CitationCff, ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -28,6 +29,9 @@ enum Commands {
 
     /// Sync `.zenodo.toml` into other formats (e.g. `CITATION.cff`).
     Sync(SyncArgs),
+
+    /// Set the version in `.zenodo.toml`.
+    SetVersion(SetVersionArgs),
 
     /// Discards deposit draft changes.
     ///
@@ -146,6 +150,16 @@ struct SyncArgs {
     to: ToFormats,
 }
 
+#[derive(Args, Debug)]
+struct SetVersionArgs {
+    /// The version to set. Any string is accepted.
+    version: String,
+
+    /// The path to `.zenodo.toml`.
+    #[arg(long, short = 'm', default_value = ".zenodo.toml")]
+    metadata_path: PathBuf,
+}
+
 /// Create a `.zenodo.toml` file with all deposit metadata fields
 ///
 /// # Arguments
@@ -156,7 +170,7 @@ struct SyncArgs {
 ///
 /// Errors when writing to file, such as if there is a problem with the file
 /// itself or where it will be saved.
-pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
+fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
     // makes any relative path explicit
     let path = std::fs::canonicalize(&args.path)?;
 
@@ -166,16 +180,7 @@ pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
         return Err("A `.zenodo.toml` file already exists in this directory.".into());
     }
 
-    // Rust cannot display a PathBuf, so we need to convert it to a str. A str
-    // is restricted to utf-8.
-    let project_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .ok_or("Current directory contains unsupported characters")?;
-
-    let metadata = Metadata::new(project_name);
-
-    write_metadata(&metadata, &metadata_path)?;
+    write_metadata_example(&metadata_path)?;
 
     Ok(())
 }
@@ -191,7 +196,7 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
     }
 }
 
-fn main() {
+fn main() -> ExitCode {
     let args = Cli::parse();
 
     match &args.command {
@@ -220,6 +225,20 @@ fn main() {
             }
         },
 
+        Commands::SetVersion(args) => match set_version(&args.version, &args.metadata_path) {
+            Ok(()) => {
+                println!(
+                    "Set version to {} in {}.",
+                    args.version,
+                    args.metadata_path.display()
+                );
+            }
+            Err(err) => {
+                eprintln!("Error: {}: {err}", args.metadata_path.display());
+                return ExitCode::FAILURE;
+            }
+        },
+
         // TODO: Remove once implemented
         #[allow(unused_variables)]
         Commands::Discard(args) => todo!("Not started yet"),
@@ -232,6 +251,8 @@ fn main() {
         #[allow(unused_variables)]
         Commands::Update(args) => todo!("Not started yet"),
     }
+
+    ExitCode::SUCCESS
 }
 
 #[cfg(test)]
@@ -239,8 +260,8 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, EXAMPLE_METADATA, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
-        read_metadata,
+        Creator, EXAMPLE_METADATA, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
+        read_metadata, write_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{
@@ -268,8 +289,10 @@ mod tests {
         // Remove placeholder:
         let contents = std::fs::read_to_string(&metadata_path).unwrap();
         let contents = contents
-            .replace("<github-org>", "my-org")
-            .replace("<output-type>", "docs");
+            .replace("<github-user>", "my-org")
+            .replace("<repo-name>", "zen-do")
+            .replace("<output-type>", "docs")
+            .replace("relation = \"\"", "relation = \"isIdenticalTo\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
@@ -283,11 +306,13 @@ mod tests {
     #[test]
     fn test_init_command_with_prior_file() {
         let temp_dir = tempfile::tempdir().unwrap();
-        let metadata_path = temp_dir.path().join(".zenodo.toml");
 
-        // Create an existing metadata file.
-        std::fs::write(&metadata_path, "").unwrap();
+        let (metadata_path, _) = create_zenodo_toml(temp_dir.path());
 
+        // 1. Was the file created?
+        assert!(metadata_path.is_file());
+
+        // 2. Fail to write new .zenodo.toml
         assert!(
             init(&InitArgs {
                 path: temp_dir.path().to_path_buf(),
@@ -329,6 +354,9 @@ mod tests {
         let zenodo_json = read_zenodo_json(&zenodo_json_path);
         assert_zenodo_json_matches_metadata(&zenodo_json, &metadata);
         assert_eq!(zenodo_json.extra, BTreeMap::new());
+        let json: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&zenodo_json_path).unwrap()).unwrap();
+        assert!(json.get("version").is_none());
     }
 
     #[test]
@@ -348,6 +376,7 @@ mod tests {
         let zenodo_json = read_zenodo_json(&zenodo_json_path);
         assert_zenodo_json_matches_metadata(&zenodo_json, &metadata);
         assert_eq!(zenodo_json.extra, old_zenodo_json.extra);
+        assert_eq!(zenodo_json.version, old_zenodo_json.version);
     }
 
     #[test]
@@ -563,6 +592,7 @@ authors:
 
         let metadata = Metadata {
             title: "Test Project".into(),
+            version: None,
             upload_type: "dataset".into(),
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             creators: vec![Creator {
@@ -615,6 +645,7 @@ authors:
 
         let zenodo_json = ZenodoJson {
             title: "Zenodo JSON Test Project".into(),
+            version: Some("0.0.1".into()),
             upload_type: "poster".into(),
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),

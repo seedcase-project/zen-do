@@ -19,6 +19,94 @@ releases we've made so far, along with what was changed within each release.
 Commits from bots, like `dependabot` or `pre-commit-ci`, are not included in the
 changelog.
 
+## [0.18.0](https://github.com/seedcase-project/zen-do/compare/0.17.0..0.18.0) - 2026-12-02
+
+### ✨ Features
+
+- Add comments to `.zenodo.toml` using `init` command
+  [#292](https://github.com/seedcase-project/zen-do/pull/292) by
+  [`@DanMazJen`](https://github.com/DanMazJen)
+  ([6caf318](https://github.com/seedcase-project/zen-do/commit/6caf318f44618fd3ad14a137ad69d4315000ee8e))
+
+### 👷 CI/CD
+
+- Use `on.push` to main for Prefix publishing
+  [#352](https://github.com/seedcase-project/zen-do/pull/352) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([b8d6033](https://github.com/seedcase-project/zen-do/commit/b8d60338f5a15d541e87d0ab7badadff0c509373))
+
+## [0.17.0](https://github.com/seedcase-project/zen-do/compare/0.16.0..0.17.0) - 2026-12-02
+
+### ✨ Features
+
+- Add `get_deposit()` to `Session`
+  [#338](https://github.com/seedcase-project/zen-do/pull/338) by
+  [`@signekb`](https://github.com/signekb)
+  ([05d1dcb](https://github.com/seedcase-project/zen-do/commit/05d1dcbeedb169d7a01c71622d30e6532e5813fe))
+
+### 📝 Documentation
+
+- Clarify stdout of `update` and `publish` includes the URL
+  [#336](https://github.com/seedcase-project/zen-do/pull/336) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([e646c2d](https://github.com/seedcase-project/zen-do/commit/e646c2d6b8e3e367e7d083bb597c663bec6e8699))
+- Clarify which formats are synced to
+  [#341](https://github.com/seedcase-project/zen-do/pull/341) by
+  [`@joelostblom`](https://github.com/joelostblom)
+  ([e863919](https://github.com/seedcase-project/zen-do/commit/e8639196300bfa9fe59ec8660de71594b1821b9e))
+
+### 👷 CI/CD
+
+- Move Prefix/conda release to separate workflow
+  [#351](https://github.com/seedcase-project/zen-do/pull/351) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([de5c081](https://github.com/seedcase-project/zen-do/commit/de5c081b2709998967e7d77777207090d94f7d51))
+
+### 👩‍💻 Miscellaneous
+
+- Use correct PyPI package name in `pyproject.toml`
+  [#350](https://github.com/seedcase-project/zen-do/pull/350) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([9c4983e](https://github.com/seedcase-project/zen-do/commit/9c4983ef712b39812c5fa1aaba5e680bd3777860))
+
+## [0.16.0](https://github.com/seedcase-project/zen-do/compare/0.15.1..0.16.0) - 2026-12-01
+
+### ✨ Features
+
+- Add `set-version` [#320](https://github.com/seedcase-project/zen-do/pull/320)
+  by [`@joelostblom`](https://github.com/joelostblom)
+  ([6f86bae](https://github.com/seedcase-project/zen-do/commit/6f86bae6b3f2982954981bda28e85561d685de39))
+
+### 📝 Documentation
+
+- Update install instructions with pixi and script
+  [#328](https://github.com/seedcase-project/zen-do/pull/328) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([2ed79c1](https://github.com/seedcase-project/zen-do/commit/2ed79c16f7429e1b7fd68a1ee2509992852a5ebb))
+- Add Rust interface design for `update()`
+  [#250](https://github.com/seedcase-project/zen-do/pull/250) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([c60698e](https://github.com/seedcase-project/zen-do/commit/c60698ef6ce291f626e2c5473f02d419a18cb6f8))
+- Simplify text of `fig-alt` in Mermaid diagrams
+  [#335](https://github.com/seedcase-project/zen-do/pull/335) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([e76cf96](https://github.com/seedcase-project/zen-do/commit/e76cf96e5a0574ed609e223c0f5ee78cb82beebd))
+- Match library design entries and align docs
+  [#337](https://github.com/seedcase-project/zen-do/pull/337) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([f16c759](https://github.com/seedcase-project/zen-do/commit/f16c7596310492dcaadaec2ddfda1a9939131516))
+- Switch argument order in guide to match help
+  [#339](https://github.com/seedcase-project/zen-do/pull/339) by
+  [`@joelostblom`](https://github.com/joelostblom)
+  ([3782363](https://github.com/seedcase-project/zen-do/commit/3782363c82371aa804cef579739395cf87fcbdf4))
+
+### 💄 Styling
+
+- Remove `inputs` Mermaid styling
+  [#334](https://github.com/seedcase-project/zen-do/pull/334) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([28d15ec](https://github.com/seedcase-project/zen-do/commit/28d15ecfcddbdd9a57145d2e78eb16cc50e4f87a))
+
 ## [0.15.1](https://github.com/seedcase-project/zen-do/compare/0.15.0..0.15.1) - 2026-11-30
 
 ### ♻️ Refactor

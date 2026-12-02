@@ -12,9 +12,9 @@ or contain similar metadata about a project alongside other information, such as
 [`CITATION.cff`](https://citation-file-format.github.io/) or
 [`pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/).
 
-zen-do uses `.zenodo.toml` as the central source of metadata and can synchronise
-its values to other metadata files, providing consistency across your project.
-The following formats are supported or planned to be supported:
+zen-do uses `.zenodo.toml` as the source of truth for your deposit metadata. The
+`sync` command copies that metadata to a target file. The following formats are
+supported or planned to be supported:
 
   | Status                | Format                                                                                      | `--to` value       |
   | --------------------- | ------------------------------------------------------------------------------------------- | ------------------ |
@@ -42,7 +42,7 @@ will be left unchanged.
 For example, to sync `CITATION.cff` with `.zenodo.toml`, run:
 
 ```bash {filename="Terminal"}
-zen-do sync path/to/.zenodo.toml --to citation-cff
+zen-do sync --to citation-cff path/to/.zenodo.toml
 ```
 
 If you omit the path to `.zenodo.toml`, it will default to `.zenodo.toml` in the
