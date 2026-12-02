@@ -261,7 +261,7 @@ mod tests {
     use super::*;
     use ::zen_do::metadata::{
         Creator, EXAMPLE_METADATA, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
-        read_metadata, write_metadata,
+        read_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{
@@ -633,7 +633,8 @@ authors:
                 },
             ],
         };
-        write_metadata(&metadata, &metadata_path).unwrap();
+        let contents = toml::to_string_pretty(&metadata).unwrap();
+        fs::write(&metadata_path, contents).unwrap();
 
         (metadata_path, metadata)
     }

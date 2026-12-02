@@ -19,6 +19,15 @@ releases we've made so far, along with what was changed within each release.
 Commits from bots, like `dependabot` or `pre-commit-ci`, are not included in the
 changelog.
 
+## [0.18.1](https://github.com/seedcase-project/zen-do/compare/0.18.0..0.18.1) - 2026-12-02
+
+### ♻️ Refactor
+
+- Remove `write_metadata()`, it's not used in `init`
+  [#348](https://github.com/seedcase-project/zen-do/pull/348) by
+  [`@joelostblom`](https://github.com/joelostblom)
+  ([746d81c](https://github.com/seedcase-project/zen-do/commit/746d81ca0555ce8f27b6106174dcb4da525f957c))
+
 ## [0.18.0](https://github.com/seedcase-project/zen-do/compare/0.17.0..0.18.0) - 2026-12-02
 
 ### ✨ Features

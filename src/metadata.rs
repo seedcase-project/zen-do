@@ -240,24 +240,6 @@ pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
     Ok(metadata)
 }
 
-/// Writes the Zenodo metadata to the TOML file.
-///
-/// # Arguments
-///
-/// - `metadata`: The `Metadata` struct that will be converted to TOML and saved
-///   to the `path`.
-/// - `path`: The path to the file to save the `metadata`.
-///
-/// # Errors
-///
-/// Errors when writing to file, such as if there is a problem with the file
-/// itself or where it will be saved.
-pub fn write_metadata(metadata: &Metadata, path: &Path) -> Result<(), Box<dyn Error>> {
-    let toml_str: String = toml::to_string_pretty(metadata)?;
-    fs::write(path, toml_str)?;
-    Ok(())
-}
-
 /// Initiates a TOML file with comments and default Zenodo metadata.
 ///
 /// # Arguments
@@ -331,22 +313,6 @@ mod tests {
 
         // Compare all because of `PartialEq`.
         assert_eq!(metadata, expected);
-    }
-
-    #[test]
-    fn test_writing_metadata() {
-        // Rust suggested using this approach as it allows `path` to last longer
-        // as a value.  Since `binding` is an owned value, using `path()` on it
-        // allows the reference back to it.  See `rustc --explain E0716`
-        let binding = tempfile::NamedTempFile::new().unwrap();
-        let path = binding.path();
-
-        let example: Metadata = toml::from_str(EXAMPLE_METADATA).unwrap();
-        let write_result = write_metadata(&example, path);
-        let actual = read_metadata(path);
-
-        assert!(write_result.is_ok());
-        assert_eq!(example, actual.unwrap());
     }
 
     #[test]
