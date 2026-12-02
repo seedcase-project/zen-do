@@ -259,7 +259,6 @@ mod tests {
     use super::*;
     use ::zen_do::metadata::{
         Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
-        write_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier};
@@ -459,7 +458,8 @@ mod tests {
                 scheme: None,
             }],
         };
-        write_metadata(&metadata, &metadata_path).unwrap();
+        let contents = toml::to_string_pretty(&metadata).unwrap();
+        fs::write(&metadata_path, contents).unwrap();
 
         (metadata_path, metadata)
     }
