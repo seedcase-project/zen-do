@@ -258,6 +258,23 @@ pub fn write_metadata(metadata: &Metadata, path: &Path) -> Result<(), Box<dyn Er
     Ok(())
 }
 
+/// Initiates a TOML file with comments and default Zenodo metadata.
+///
+/// # Arguments
+///
+/// - `path`: The path to the file to save the `metadata`.
+///
+/// # Errors
+///
+/// Errors when writing to file, such as if there is a problem with the file
+/// itself or where it will be saved.
+#[doc(hidden)]
+pub fn write_metadata_example(path: &Path) -> Result<(), Box<dyn Error>> {
+    let toml_str = Metadata::toml_example();
+    fs::write(path, toml_str)?;
+    Ok(())
+}
+
 /// Sets the version in an existing Zenodo TOML metadata file.
 ///
 /// Preserves other fields, comments, and formatting. The file doesn't need
