@@ -4,9 +4,9 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
-use toml_example::TomlExample;
 use std::process::ExitCode;
-use zen_do::metadata::{Metadata, read_metadata, set_version, write_metadata};
+use toml_example::TomlExample;
+use zen_do::metadata::{Metadata, read_metadata, set_version};
 use zen_do::sync::{ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -175,6 +175,7 @@ fn write_init(path: &Path) -> Result<(), Box<dyn Error>> {
     let toml_str = Metadata::toml_example();
     fs::write(path, toml_str)?;
     Ok(())
+}
 
 /// Create a `.zenodo.toml` file with all deposit metadata fields
 ///
