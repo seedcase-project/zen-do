@@ -1,5 +1,7 @@
 use serde::Deserialize;
 
+use crate::metadata::ZendoId;
+
 // TODO: `created` and `modified` might be useful info for list. We could
 // include them later.
 /// A deposit as returned by the Zenodo API.
@@ -93,6 +95,21 @@ pub struct DepositLinks {
     /// been created, because the Zenodo response returns the old version,
     /// not the new draft.
     pub latest_draft: Option<String>,
+}
+
+impl Deposit {
+    /// Whether the deposit is identified by the given Zendo ID.
+    ///
+    /// This is the case if one of the related identifiers has both the Zendo
+    /// ID's URN and the relation `isIdenticalTo`.
+    pub(crate) fn has_zendo_id(&self, zendo_id: &ZendoId) -> bool {
+        let urn = zendo_id.to_urn();
+
+        self.metadata
+            .related_identifiers
+            .iter()
+            .any(|related| related.identifier == urn && related.relation == "isIdenticalTo")
+    }
 }
 
 #[cfg(test)]

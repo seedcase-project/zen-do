@@ -19,6 +19,40 @@ releases we've made so far, along with what was changed within each release.
 Commits from bots, like `dependabot` or `pre-commit-ci`, are not included in the
 changelog.
 
+## [0.17.0](https://github.com/seedcase-project/zen-do/compare/0.16.0..0.17.0) - 2026-12-02
+
+### ✨ Features
+
+- Add `get_deposit()` to `Session`
+  [#338](https://github.com/seedcase-project/zen-do/pull/338) by
+  [`@signekb`](https://github.com/signekb)
+  ([05d1dcb](https://github.com/seedcase-project/zen-do/commit/05d1dcbeedb169d7a01c71622d30e6532e5813fe))
+
+### 📝 Documentation
+
+- Clarify stdout of `update` and `publish` includes the URL
+  [#336](https://github.com/seedcase-project/zen-do/pull/336) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([e646c2d](https://github.com/seedcase-project/zen-do/commit/e646c2d6b8e3e367e7d083bb597c663bec6e8699))
+- Clarify which formats are synced to
+  [#341](https://github.com/seedcase-project/zen-do/pull/341) by
+  [`@joelostblom`](https://github.com/joelostblom)
+  ([e863919](https://github.com/seedcase-project/zen-do/commit/e8639196300bfa9fe59ec8660de71594b1821b9e))
+
+### 👷 CI/CD
+
+- Move Prefix/conda release to separate workflow
+  [#351](https://github.com/seedcase-project/zen-do/pull/351) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([de5c081](https://github.com/seedcase-project/zen-do/commit/de5c081b2709998967e7d77777207090d94f7d51))
+
+### 👩‍💻 Miscellaneous
+
+- Use correct PyPI package name in `pyproject.toml`
+  [#350](https://github.com/seedcase-project/zen-do/pull/350) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([9c4983e](https://github.com/seedcase-project/zen-do/commit/9c4983ef712b39812c5fa1aaba5e680bd3777860))
+
 ## [0.16.0](https://github.com/seedcase-project/zen-do/compare/0.15.1..0.16.0) - 2026-12-01
 
 ### ✨ Features

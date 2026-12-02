@@ -1,6 +1,6 @@
 [package]
 name = "zen-do"
-version = "0.16.0"
+version = "0.17.0"
 edition = "2024"
 authors = [
   "Signe Kirk Brødbæk <signekb@clin.au.dk>",
@@ -33,10 +33,11 @@ clap = { version = "4.6.6", features = ["derive"] }
 keyring = "4.2.0"
 keyring-core = "1.0.0"
 toml-example = "0.17.2"
-reqwest = { version = "0.13.5", features = ["blocking"] }
+reqwest = { version = "0.13.5", features = ["blocking", "query"] }
 serde_json = "1.0.154"
 
 [dev-dependencies]
+httpmock = "0.9.0"
 temp-env = "0.3.6"
 tempfile = "3.27.0"
 
