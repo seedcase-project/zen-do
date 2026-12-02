@@ -76,7 +76,7 @@ pub struct DepositRelatedIdentifier {
 }
 
 /// The processing state of a deposit.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum DepositState {
     InProgress,

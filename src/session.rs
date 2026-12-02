@@ -1,4 +1,4 @@
-use crate::deposit::Deposit;
+use crate::deposit::{Deposit, DepositState};
 use crate::metadata::ZendoId;
 use reqwest::header;
 use std::error::Error;
@@ -140,6 +140,52 @@ impl Session {
                 .into());
             }
         };
+
+        Ok(self)
+    }
+
+    /// Checks whether the deposit is a draft.
+    ///
+    /// Returns `true` if the deposit is in the `InProgress` or `Unsubmitted`
+    /// state, and `false` otherwise, including if the session has no deposit.
+    #[must_use]
+    pub fn is_draft(&self) -> bool {
+        match &self.deposit {
+            Some(deposit) => {
+                deposit.state == DepositState::InProgress
+                    || deposit.state == DepositState::Unsubmitted
+            }
+            None => false,
+        }
+    }
+
+    /// Discards the deposit draft.
+    ///
+    /// Sends a POST request to Zenodo to discard the draft. If the request
+    /// succeeds, sets `deposit` on the session to `None`.
+    ///
+    /// If the deposit has not been published, it will be deleted on Zenodo.
+    /// If the deposit has been published, any unpublished changes to it will be
+    /// discarded on Zenodo.
+    ///
+    /// Does nothing if no deposit is stored in the session.
+    ///
+    /// # Errors
+    ///
+    /// Errors if the request to Zenodo fails or if Zenodo responds with an
+    /// error status.
+    pub fn discard_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        let Some(deposit) = &self.deposit else {
+            return Ok(self);
+        };
+
+        self.connection
+            .post(format!("{}/{}/actions/discard", self.url, deposit.id))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        self.deposit = None;
 
         Ok(self)
     }

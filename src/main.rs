@@ -4,7 +4,9 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
+use zen_do::session::Session;
 use zen_do::sync::{ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -194,6 +196,32 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
     }
 }
 
+fn discard(args: &DiscardArgs) -> Result<String, Box<dyn Error>> {
+    let zendo_id = read_metadata(&args.metadata_path.metadata_path)?.zendo_id;
+    let token = get_token(args.sandbox.sandbox)?;
+    let mut session = Session::new(args.sandbox.sandbox, &token, Some(zendo_id.clone()))?;
+
+    if session.deposit.is_none() {
+        return Ok(format!(
+            "No deposit found with zen-do ID {}, nothing to discard.",
+            zendo_id.as_str()
+        ));
+    }
+
+    if !session.is_draft() {
+        return Ok(format!(
+            "Deposit with zen-do ID {} is not a draft and cannot be discarded.",
+            zendo_id.as_str()
+        ));
+    }
+
+    session.discard_deposit()?;
+    Ok(format!(
+        "Deposit with zen-do ID {} discarded successfully.",
+        zendo_id.as_str()
+    ))
+}
+
 fn main() -> ExitCode {
     let args = Cli::parse();
 
@@ -237,9 +265,15 @@ fn main() -> ExitCode {
             }
         },
 
-        // TODO: Remove once implemented
-        #[allow(unused_variables)]
-        Commands::Discard(args) => todo!("Not started yet"),
+        Commands::Discard(args) => match discard(args) {
+            Ok(message) => {
+                println!("{message}");
+            }
+            Err(err) => {
+                eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
+            }
+        },
 
         // TODO: Remove once implemented
         #[allow(unused_variables)]
