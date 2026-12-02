@@ -17,9 +17,9 @@ package.
 
   | Object             | Description                                                                                                           |
   | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
-  | deposit(s)         | {{< var zenodo-terms.deposit >}}                                                                                     |
-  | draft(s)           | {{< var zenodo-terms.draft >}}                                                                                       |
-  | record(s)          | {{< var zenodo-terms.record >}}                                                                                      |
+  | deposit(s)         | {{< var zenodo-terms.deposit >}}                                                                                      |
+  | draft(s)           | {{< var zenodo-terms.draft >}}                                                                                        |
+  | record(s)          | {{< var zenodo-terms.record >}}                                                                                       |
   | metadata           | The metadata for a deposit, kept within `.zenodo.toml`, see the [Inputs](/docs/design/interface/inputs.qmd) page.     |
   | file(s)            | The files to add to a deposit.                                                                                        |
   | format             | The file formats for the Zenodo metadata file(s) to sync between.                                                     |
