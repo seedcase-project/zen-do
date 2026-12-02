@@ -19,6 +19,22 @@ releases we've made so far, along with what was changed within each release.
 Commits from bots, like `dependabot` or `pre-commit-ci`, are not included in the
 changelog.
 
+## [0.18.0](https://github.com/seedcase-project/zen-do/compare/0.17.0..0.18.0) - 2026-12-02
+
+### ✨ Features
+
+- Add comments to `.zenodo.toml` using `init` command
+  [#292](https://github.com/seedcase-project/zen-do/pull/292) by
+  [`@DanMazJen`](https://github.com/DanMazJen)
+  ([6caf318](https://github.com/seedcase-project/zen-do/commit/6caf318f44618fd3ad14a137ad69d4315000ee8e))
+
+### 👷 CI/CD
+
+- Use `on.push` to main for Prefix publishing
+  [#352](https://github.com/seedcase-project/zen-do/pull/352) by
+  [`@lwjohnst86`](https://github.com/lwjohnst86)
+  ([b8d6033](https://github.com/seedcase-project/zen-do/commit/b8d60338f5a15d541e87d0ab7badadff0c509373))
+
 ## [0.17.0](https://github.com/seedcase-project/zen-do/compare/0.16.0..0.17.0) - 2026-12-02
 
 ### ✨ Features
