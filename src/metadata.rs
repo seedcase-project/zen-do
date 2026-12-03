@@ -29,7 +29,7 @@ resource_type = "test"
 // type for it?
 
 // Create deserialize check for the zen-do urn:
-#[derive(Debug, Deserialize, Serialize, PartialEq, Default)]
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
 #[serde(try_from = "String")]
 pub struct ZendoId(String);
 
