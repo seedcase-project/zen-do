@@ -35,6 +35,7 @@ keyring-core = "1.0.0"
 toml-example = "0.17.2"
 reqwest = { version = "0.13.5", features = ["blocking", "query"] }
 serde_json = "1.0.154"
+serde_yaml = "0.9.34"
 
 [dev-dependencies]
 httpmock = "0.9.0"
