@@ -171,9 +171,11 @@ impl Write for ZenodoJson {
 pub struct CffAuthor {
     pub given_names: String,
     pub family_names: String,
-    pub affiliation: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub affiliation: Option<String>,
     /// The ORCID of the author in the form of a URL.
-    pub orcid: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub orcid: Option<String>,
 }
 
 impl From<&Creator> for CffAuthor {
@@ -182,8 +184,16 @@ impl From<&Creator> for CffAuthor {
             // TODO: Not sure how to handle the name
             given_names: creator.name.clone(),
             family_names: creator.name.clone(),
-            affiliation: creator.affiliation.clone(),
-            orcid: format!("https://orcid.org/{}", creator.orcid),
+            affiliation: if creator.affiliation.is_empty() {
+                None
+            } else {
+                Some(creator.affiliation.clone())
+            },
+            orcid: if creator.orcid.is_empty() {
+                None
+            } else {
+                Some(format!("https://orcid.org/{}", creator.orcid))
+            },
         }
     }
 }
@@ -248,6 +258,8 @@ pub struct CitationCff {
     pub identifiers: Vec<CffIdentifier>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "type")]
     pub work_type: Option<CffWorkType>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 
     // Any other fields in CITATION.cff
     #[serde(flatten)]
@@ -281,6 +293,7 @@ impl From<&Metadata> for CitationCff {
             message: "If you use this resource, please cite it using these metadata.".into(),
             identifiers,
             work_type: CffWorkType::from_upload_type(&metadata.upload_type),
+            version: metadata.version.clone(),
             extra: BTreeMap::new(),
         }
     }
@@ -326,6 +339,8 @@ impl LeftJoin for CitationCff {
                 } else {
                     old_format.message
                 },
+                work_type: self.work_type.or(old_format.work_type),
+                version: self.version.or(old_format.version),
                 extra: old_format.extra,
                 ..self
             },

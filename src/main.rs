@@ -554,7 +554,7 @@ authors:
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
         fs::write(&metadata_path, EXAMPLE_METADATA).unwrap();
-        let (citation_cff_path, _) = create_citation_cff(temp_dir.path(), None);
+        let (citation_cff_path, old_citation_cff) = create_citation_cff(temp_dir.path(), None);
 
         sync(&SyncArgs {
             metadata_path: MetadataPathArg {
@@ -566,7 +566,7 @@ authors:
 
         let citation_cff = read_citation_cff(&citation_cff_path);
 
-        assert!(citation_cff.work_type.is_none());
+        assert_eq!(citation_cff.work_type, old_citation_cff.work_type);
     }
 
     #[test]
@@ -585,6 +585,45 @@ authors:
             })
             .is_err()
         );
+    }
+
+    #[test]
+    fn sync_metadata_to_citation_cff_omits_empty_fields() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        let metadata = r#"
+title = "Test"
+upload_type = "test"
+zendo_id = "my-org:project:book"
+version = ""
+
+[[creators]]
+name = "Test Test"
+affiliation = ""
+orcid = ""
+
+[[related_identifiers]]
+identifier = "test"
+relation = "isIdenticalTo"
+resource_type = "test"
+"#;
+        fs::write(&metadata_path, metadata).unwrap();
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff_path = metadata_path.parent().unwrap().join(CitationCff::FILE_NAME);
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        // TODO: Uncomment once Metadata types have been updated
+        // assert!(citation_cff.version.is_none());
+        assert!(citation_cff.authors[0].affiliation.is_none());
+        assert!(citation_cff.authors[0].orcid.is_none());
     }
 
     fn create_zenodo_toml(temp_dir: &Path) -> (PathBuf, Metadata) {
@@ -722,8 +761,8 @@ authors:
             authors: vec![CffAuthor {
                 given_names: "CFF".into(),
                 family_names: "Test User".into(),
-                affiliation: "CFF Test Affiliation".into(),
-                orcid: "https://orcid.org/0000-0000-0000-0000".into(),
+                affiliation: Some("CFF Test Affiliation".into()),
+                orcid: Some("https://orcid.org/0000-0000-0000-0000".into()),
             }],
             message: "test message".into(),
             identifiers: vec![CffIdentifier {
@@ -731,6 +770,7 @@ authors:
                 identifier_type: CffIdentifierType::Url,
             }],
             work_type: Some(CffWorkType::Software),
+            version: None,
             extra: extra.unwrap_or_default(),
         };
 
@@ -758,8 +798,8 @@ authors:
             vec![CffAuthor {
                 given_names: metadata.creators[0].name.clone(),
                 family_names: metadata.creators[0].name.clone(),
-                affiliation: metadata.creators[0].affiliation.clone(),
-                orcid: format!("https://orcid.org/{}", metadata.creators[0].orcid),
+                affiliation: Some(metadata.creators[0].affiliation.clone()),
+                orcid: Some(format!("https://orcid.org/{}", metadata.creators[0].orcid)),
             }]
         );
 
