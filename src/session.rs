@@ -1,5 +1,6 @@
 use crate::deposit::{Deposit, DepositState};
-use crate::metadata::ZendoId;
+use crate::metadata::{Metadata, ZendoId};
+use crate::sync::ZenodoJson;
 use reqwest::header;
 use std::error::Error;
 

@@ -49,7 +49,7 @@ enum Commands {
     /// use `update`.
     Publish(PublishArgs),
 
-    /// Updates a deposit's or record's metadata from `.zenodo.toml`.
+    /// Update the metadata of an existing Zenodo record from `.zenodo.toml`.
     ///
     /// Doesn't create a new DOI or change any files, only updates the
     /// metadata.
@@ -100,6 +100,10 @@ struct UpdateArgs {
 
     #[command(flatten)]
     draft: DraftArg,
+
+    /// Publish the update without prompting for confirmation.
+    #[arg(long)]
+    yes: bool,
 }
 
 #[derive(Args, Debug)]
