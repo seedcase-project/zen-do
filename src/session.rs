@@ -1,5 +1,6 @@
 use crate::deposit::{Deposit, DepositState};
-use crate::metadata::ZendoId;
+use crate::metadata::{Metadata, ZendoId};
+use crate::sync::ZenodoJson;
 use reqwest::header;
 use std::error::Error;
 
@@ -81,6 +82,108 @@ impl Session {
         session.get_deposit()?;
 
         Ok(session)
+    }
+
+    /// Opens the current deposit for editing, or keeps its existing draft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded or the edit request fails.
+    pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        if self.is_draft() {
+            return Ok(self);
+        }
+        self.deposit_action("edit")
+    }
+
+    /// Updates the metadata of the current draft without changing its files.
+    ///
+    /// Fields present in the TOML take precedence over the existing metadata.
+    /// Other fields returned by the Zenodo deposit API are sent back unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded or if reading or updating its
+    /// metadata fails.
+    pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
+        #[derive(serde::Deserialize)]
+        struct DraftMetadata {
+            metadata: serde_json::Map<String, serde_json::Value>,
+        }
+
+        if !self.is_draft() {
+            return Err("A draft deposit is required to update its metadata.".into());
+        }
+
+        let url = self.deposit_url(None)?;
+        // The PUT replaces draft metadata, so read the full deposit instead of
+        // relying on the subset deserialised by the search response.
+        let response = self
+            .connection
+            .get(url.clone())
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let mut existing: DraftMetadata = serde_json::from_str(&response.text()?)?;
+        let changes = serde_json::to_value(ZenodoJson::from(metadata))?;
+        let serde_json::Value::Object(changes) = changes else {
+            return Err("Expected Zenodo metadata to be a JSON object.".into());
+        };
+        existing.metadata.extend(changes);
+
+        let body = serde_json::json!({ "metadata": existing.metadata });
+        self.store_deposit(self.connection.put(url).body(body.to_string()))
+    }
+
+    /// Publishes the current draft and stores the resulting record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded or the publish request fails.
+    pub fn publish_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        if !self.is_draft() {
+            return Err("A draft deposit is required to publish its changes.".into());
+        }
+        self.deposit_action("publish")
+    }
+
+    fn deposit_url(&self, action: Option<&str>) -> Result<reqwest::Url, Box<dyn Error>> {
+        let deposit = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit is loaded.")?;
+        let mut url = self.url.clone();
+        {
+            let mut segments = url
+                .path_segments_mut()
+                .map_err(|()| "Invalid Zenodo depositions URL.")?;
+            segments.pop_if_empty().push(&deposit.id.to_string());
+            if let Some(action) = action {
+                segments.extend(["actions", action]);
+            }
+        }
+        Ok(url)
+    }
+
+    fn deposit_action(&mut self, action: &str) -> Result<&mut Self, Box<dyn Error>> {
+        let url = self.deposit_url(Some(action))?;
+        self.store_deposit(self.connection.post(url))
+    }
+
+    fn store_deposit(
+        &mut self,
+        request: reqwest::blocking::RequestBuilder,
+    ) -> Result<&mut Self, Box<dyn Error>> {
+        let response = request
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let deposit: Deposit = serde_json::from_str(&response.text()?)?;
+        if self.deposit.as_ref().map(|current| current.id) != Some(deposit.id) {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(deposit);
+        Ok(self)
     }
 
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
@@ -280,6 +383,7 @@ mod tests {
                 related_identifiers: vec![],
             },
             links: DepositLinks {
+                html: None,
                 bucket: None,
                 latest_draft: None,
             },
