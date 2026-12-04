@@ -84,6 +84,57 @@ impl Session {
         Ok(session)
     }
 
+    /// Opens the current deposit for editing, or keeps its existing draft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded or the edit request fails.
+    pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        if self.is_draft() {
+            return Ok(self);
+        }
+        self.deposit_action("edit")
+    }
+
+    fn deposit_url(&self, action: Option<&str>) -> Result<reqwest::Url, Box<dyn Error>> {
+        let deposit = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit is loaded.")?;
+        let mut url = self.url.clone();
+        {
+            let mut segments = url
+                .path_segments_mut()
+                .map_err(|()| "Invalid Zenodo depositions URL.")?;
+            segments.pop_if_empty().push(&deposit.id.to_string());
+            if let Some(action) = action {
+                segments.extend(["actions", action]);
+            }
+        }
+        Ok(url)
+    }
+
+    fn deposit_action(&mut self, action: &str) -> Result<&mut Self, Box<dyn Error>> {
+        let url = self.deposit_url(Some(action))?;
+        self.store_deposit(self.connection.post(url))
+    }
+
+    fn store_deposit(
+        &mut self,
+        request: reqwest::blocking::RequestBuilder,
+    ) -> Result<&mut Self, Box<dyn Error>> {
+        let response = request
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let deposit: Deposit = serde_json::from_str(&response.text()?)?;
+        if self.deposit.as_ref().map(|current| current.id) != Some(deposit.id) {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(deposit);
+        Ok(self)
+    }
+
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
     ///
     /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
