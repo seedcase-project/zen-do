@@ -2,11 +2,12 @@
 
 use clap::{Args, Parser, Subcommand};
 use std::error::Error;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use zen_do::deposit::DepositState;
+use zen_do::deposit::{Deposit, DepositState};
 use zen_do::get_token::get_token;
-use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
+use zen_do::metadata::{Metadata, read_metadata, set_version, write_metadata_example};
 use zen_do::session::Session;
 use zen_do::sync::{ZenodoJson, sync_format};
 
@@ -233,6 +234,33 @@ fn discard(args: &DiscardArgs) -> Result<String, Box<dyn Error>> {
         _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
     };
     Ok(message)
+}
+
+fn update(args: &UpdateArgs) -> Result<Option<String>, Box<dyn Error>> {
+    let metadata = read_metadata(&args.metadata_path.metadata_path)?;
+    let sandbox = args.sandbox.sandbox;
+    let token = get_token(sandbox)?;
+    let mut session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
+
+    update_with_session(&mut session, &metadata, args.draft.draft, |deposit| {
+        if args.yes {
+            return Ok(true);
+        }
+        let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
+        if let Some(url) = &deposit.links.html {
+            eprintln!("Review the draft: {url}");
+        }
+        eprintln!("Declining will discard all pending draft changes.");
+        eprint!(
+            "Publish metadata updates to {environment} record {}? [y/N] ",
+            deposit.id
+        );
+        io::stderr().flush()?;
+        let mut answer = String::new();
+        io::stdin().read_line(&mut answer)?;
+        let answer = answer.trim();
+        Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
+    })
 }
 
 fn main() -> ExitCode {
