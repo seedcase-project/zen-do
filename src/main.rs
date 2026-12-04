@@ -290,6 +290,9 @@ fn update_with_session(
             .as_ref()
             .ok_or("Zenodo did not return the updated draft.")?;
         if !confirm_publish(updated_draft)? {
+            if !session.is_draft() {
+                return Err("A draft deposit is required to discard its changes.".into());
+            }
             session.discard_deposit()?;
             return Ok(None);
         }
