@@ -369,9 +369,17 @@ fn main() -> ExitCode {
         #[allow(unused_variables)]
         Commands::Publish(args) => todo!("Not started yet"),
 
-        // TODO: Remove once implemented
-        #[allow(unused_variables)]
-        Commands::Update(args) => todo!("Not started yet"),
+        Commands::Update(args) => match update(args) {
+            Ok(Some(url)) => {
+                let target = if args.draft.draft { "draft" } else { "record" };
+                println!("Updated {target}: {url}");
+            }
+            Ok(None) => {}
+            Err(err) => {
+                eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
+            }
+        },
     }
 
     ExitCode::SUCCESS
