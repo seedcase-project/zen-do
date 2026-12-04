@@ -128,12 +128,12 @@ The `update` command updates an existing Zenodo record with metadata from
 typo or add missing metadata without publishing a new version.
 
 By default, `zen-do update` reads `.zenodo.toml` from the current directory.
-Pass `METADATA_PATH` to use a different file.
-The optional argument `--sandbox` tells the command to update a deposit in the
-sandbox environment instead of updating it in Zenodo's main environment.
-`update` saves the changes to a draft before asking whether to publish them.
-Use `--draft` to stop after saving without prompting, or `--yes` to publish
-without prompting. Declining to publish discards all pending draft changes.
+Pass `METADATA_PATH` to use a different file. The optional argument `--sandbox`
+tells the command to update a deposit in the sandbox environment instead of
+updating it in Zenodo's main environment. `update` saves the changes to a draft
+before asking whether to publish them. Use `--draft` to stop after saving
+without prompting, or `--yes` to publish without prompting. Declining to publish
+discards all pending draft changes.
 
 If no deposit exists then `update` will fail. A deposit needs to first be
 published as a record (e.g., with `publish`) before any content can be updated.

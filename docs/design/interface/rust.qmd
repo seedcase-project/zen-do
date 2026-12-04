@@ -652,8 +652,8 @@ impl Session {
 ```
 
 This method reads the current draft metadata and overlays the fields from
-`Metadata` before sending the update to Zenodo. It stores the returned
-`Deposit` in `Session.deposit`.
+`Metadata` before sending the update to Zenodo. It stores the returned `Deposit`
+in `Session.deposit`.
 
 ### `Session::list_deposits()` {#lib-list-deposit}
 
