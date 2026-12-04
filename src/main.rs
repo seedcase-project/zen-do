@@ -392,11 +392,105 @@ fn main() -> ExitCode {
 mod tests {
     // To import all code from above in this file.
     use super::*;
-    use ::zen_do::metadata::{
-        Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
-    };
+    use ::zen_do::metadata::{Creator, RelatedIdentifier, RelatedIdentifierRelation, ZendoId};
+    use httpmock::{Method, MockServer};
+    use serde_json::{Value, json};
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier};
+
+    const DEPOSIT_PATH: &str = "/api/deposit/depositions/1";
+
+    fn update_deposit_response(state: &str, submitted: bool, page: &str) -> Value {
+        json!({
+            "id": 1,
+            "state": state,
+            "submitted": submitted,
+            "files": [],
+            "links": {"html": page},
+            "metadata": {
+                "title": "Original title",
+                "description": "Keep this description",
+                "license": {"id": "mit"},
+                "version": "1.0"
+            }
+        })
+    }
+
+    fn update_test_session(server: &MockServer, deposit: Option<Value>) -> Session {
+        let mut session = Session::new(true, "test-token", None).unwrap();
+        session.url = server.url("/api/deposit/depositions").parse().unwrap();
+        session.deposit = deposit.map(|deposit| serde_json::from_value(deposit).unwrap());
+        session
+    }
+
+    fn assert_update_requests(existing_draft: bool, leave_draft: bool) {
+        let metadata = toml::from_str::<Metadata>(zen_do::metadata::EXAMPLE_METADATA).unwrap();
+        let server = MockServer::start();
+        let draft_page = server.url("/deposit/1");
+        let record_page = server.url("/records/1");
+        let draft = update_deposit_response("inprogress", true, &draft_page);
+        let record = update_deposit_response("done", true, &record_page);
+
+        let edit = server.mock(|when, then| {
+            when.method(Method::POST)
+                .path(format!("{DEPOSIT_PATH}/actions/edit"));
+            then.status(201).json_body(draft.clone());
+        });
+        let read = server.mock(|when, then| {
+            when.method(Method::GET).path(DEPOSIT_PATH);
+            then.status(200).json_body(draft.clone());
+        });
+        let mut expected_metadata = serde_json::to_value(ZenodoJson::from(&metadata)).unwrap();
+        expected_metadata["description"] = json!("Keep this description");
+        expected_metadata["license"] = json!({"id": "mit"});
+        expected_metadata["version"] = json!("1.0");
+        let put = server.mock(|when, then| {
+            when.method(Method::PUT)
+                .path(DEPOSIT_PATH)
+                .header("authorization", "Bearer test-token")
+                .json_body(json!({ "metadata": expected_metadata }));
+            then.status(200).json_body(draft.clone());
+        });
+        let publish = server.mock(|when, then| {
+            when.method(Method::POST)
+                .path(format!("{DEPOSIT_PATH}/actions/publish"));
+            then.status(202).json_body(record.clone());
+        });
+        let mut session =
+            update_test_session(&server, Some(if existing_draft { draft } else { record }));
+
+        let url = update_with_session(&mut session, &metadata, leave_draft, |deposit| {
+            assert!(!leave_draft, "--draft must not prompt");
+            put.assert();
+            assert_eq!(deposit.links.html.as_deref(), Some(draft_page.as_str()));
+            Ok(true)
+        })
+        .unwrap();
+
+        assert_eq!(
+            url,
+            Some(if leave_draft { draft_page } else { record_page })
+        );
+        edit.assert_calls(usize::from(!existing_draft));
+        read.assert();
+        put.assert();
+        publish.assert_calls(usize::from(!leave_draft));
+    }
+
+    #[test]
+    fn update_publishes_changes_to_the_existing_record() {
+        assert_update_requests(false, false);
+    }
+
+    #[test]
+    fn update_can_leave_changes_on_an_existing_draft() {
+        assert_update_requests(true, true);
+    }
+
+    #[test]
+    fn update_can_open_and_save_a_draft_without_prompting() {
+        assert_update_requests(false, true);
+    }
 
     #[test]
     fn test_init_command_no_prior_file() {
