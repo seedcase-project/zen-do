@@ -96,6 +96,45 @@ impl Session {
         self.deposit_action("edit")
     }
 
+    /// Updates the metadata of the current draft without changing its files.
+    ///
+    /// Fields present in the TOML take precedence over the existing metadata.
+    /// Other fields returned by the Zenodo deposit API are sent back unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded or if reading or updating its
+    /// metadata fails.
+    pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
+        #[derive(serde::Deserialize)]
+        struct DraftMetadata {
+            metadata: serde_json::Map<String, serde_json::Value>,
+        }
+
+        if !self.is_draft() {
+            return Err("A draft deposit is required to update its metadata.".into());
+        }
+
+        let url = self.deposit_url(None)?;
+        // The PUT replaces draft metadata, so read the full deposit instead of
+        // relying on the subset deserialised by the search response.
+        let response = self
+            .connection
+            .get(url.clone())
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let mut existing: DraftMetadata = serde_json::from_str(&response.text()?)?;
+        let changes = serde_json::to_value(ZenodoJson::from(metadata))?;
+        let serde_json::Value::Object(changes) = changes else {
+            return Err("Expected Zenodo metadata to be a JSON object.".into());
+        };
+        existing.metadata.extend(changes);
+
+        let body = serde_json::json!({ "metadata": existing.metadata });
+        self.store_deposit(self.connection.put(url).body(body.to_string()))
+    }
+
     fn deposit_url(&self, action: Option<&str>) -> Result<reqwest::Url, Box<dyn Error>> {
         let deposit = self
             .deposit
