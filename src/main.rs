@@ -264,6 +264,52 @@ fn update(args: &UpdateArgs) -> Result<Option<String>, Box<dyn Error>> {
 
     update_with_session(&mut session, &metadata, args.draft.draft, ask_to_publish)
 }
+
+fn update_with_session(
+    session: &mut Session,
+    metadata: &Metadata,
+    draft: bool,
+    confirm_publish: impl FnOnce(&Deposit) -> Result<bool, Box<dyn Error>>,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let deposit = session.deposit.as_ref().ok_or_else(|| {
+        format!(
+            "No Zenodo deposit matches Zendo ID '{}'.",
+            metadata.zendo_id.as_str()
+        )
+    })?;
+    if !deposit.submitted {
+        return Err("The deposit must be published before its metadata can be updated.".into());
+    }
+    if matches!(deposit.state, DepositState::Error) {
+        return Err("The Zenodo deposit is in an error state and cannot be updated.".into());
+    }
+    session.as_draft()?.update_deposit(metadata)?;
+    if !draft {
+        let updated_draft = session
+            .deposit
+            .as_ref()
+            .ok_or("Zenodo did not return the updated draft.")?;
+        if !confirm_publish(updated_draft)? {
+            session.discard_deposit()?;
+            return Ok(None);
+        }
+        session.publish_deposit()?;
+    }
+
+    let deposit = session
+        .deposit
+        .as_ref()
+        .ok_or("Zenodo did not return the updated deposit.")?;
+    let url = if let Some(url) = &deposit.links.html {
+        url.clone()
+    } else {
+        let page = if draft { "deposit" } else { "records" };
+        session
+            .url
+            .join(&format!("/{page}/{}", deposit.id))?
+            .to_string()
+    };
+    Ok(Some(url))
 }
 
 fn main() -> ExitCode {
