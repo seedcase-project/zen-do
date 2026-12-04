@@ -377,7 +377,7 @@ fn main() -> ExitCode {
                 let target = if args.draft.draft { "draft" } else { "record" };
                 println!("Updated {target}: {url}");
             }
-            Ok(None) => {}
+            Ok(None) => eprintln!("Discarded pending changes to the published record."),
             Err(err) => {
                 eprintln!("Error: {err}");
                 return ExitCode::FAILURE;
