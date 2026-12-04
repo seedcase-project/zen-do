@@ -492,6 +492,79 @@ mod tests {
         assert_update_requests(false, true);
     }
 
+    fn assert_update_does_not_publish(put_status: u16) {
+        let server = MockServer::start();
+        let draft = update_deposit_response("inprogress", true, &server.url("/deposit/1"));
+        let read = server.mock(|when, then| {
+            when.method(Method::GET).path(DEPOSIT_PATH);
+            then.status(200).json_body(draft.clone());
+        });
+        let put = server.mock(|when, then| {
+            when.method(Method::PUT).path(DEPOSIT_PATH);
+            let response = then.status(put_status);
+            if put_status == 200 {
+                response.json_body(draft.clone());
+            }
+        });
+        let discard = server.mock(|when, then| {
+            when.method(Method::POST)
+                .path(format!("{DEPOSIT_PATH}/actions/discard"))
+                .header("authorization", "Bearer test-token");
+            then.status(204);
+        });
+        let publish = server.mock(|when, then| {
+            when.method(Method::POST)
+                .path(format!("{DEPOSIT_PATH}/actions/publish"));
+            then.status(202);
+        });
+        let mut session = update_test_session(&server, Some(draft));
+
+        let result = update_with_session(&mut session, &Metadata::default(), false, |_| {
+            assert_eq!(put_status, 200, "should not prompt when saving fails");
+            put.assert();
+            discard.assert_calls(0);
+            Ok(false)
+        });
+
+        read.assert();
+        put.assert();
+        publish.assert_calls(0);
+        if put_status == 200 {
+            assert_eq!(result.unwrap(), None);
+            discard.assert();
+            assert!(session.deposit.is_none());
+        } else {
+            assert!(result.is_err());
+            discard.assert_calls(0);
+        }
+    }
+
+    #[test]
+    fn update_declined_discards_the_updated_draft_without_publishing() {
+        assert_update_does_not_publish(200);
+    }
+
+    #[test]
+    fn update_does_not_publish_when_the_metadata_request_fails() {
+        assert_update_does_not_publish(400);
+    }
+
+    #[test]
+    fn update_rejects_missing_and_never_published_deposits() {
+        let server = MockServer::start();
+        let mut session = update_test_session(&server, None);
+        let metadata = toml::from_str::<Metadata>(zen_do::metadata::EXAMPLE_METADATA).unwrap();
+        let confirm = |_: &Deposit| panic!("should not prompt without a published record");
+
+        let missing = update_with_session(&mut session, &metadata, false, confirm).unwrap_err();
+        assert!(missing.to_string().contains("No Zenodo deposit matches"));
+
+        let draft = update_deposit_response("unsubmitted", false, &server.url("/deposit/1"));
+        session.deposit = Some(serde_json::from_value(draft).unwrap());
+        let unpublished = update_with_session(&mut session, &metadata, false, confirm).unwrap_err();
+        assert!(unpublished.to_string().contains("must be published"));
+    }
+
     #[test]
     fn test_init_command_no_prior_file() {
         let temp_dir = tempfile::tempdir().unwrap();
