@@ -242,25 +242,28 @@ fn update(args: &UpdateArgs) -> Result<Option<String>, Box<dyn Error>> {
     let token = get_token(sandbox)?;
     let mut session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
 
-    update_with_session(&mut session, &metadata, args.draft.draft, |deposit| {
+    let ask_to_publish = |draft: &Deposit| -> Result<bool, Box<dyn Error>> {
         if args.yes {
             return Ok(true);
         }
         let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
-        if let Some(url) = &deposit.links.html {
+        if let Some(url) = &draft.links.html {
             eprintln!("Review the draft: {url}");
         }
         eprintln!("Declining will discard all pending draft changes.");
         eprint!(
             "Publish metadata updates to {environment} record {}? [y/N] ",
-            deposit.id
+            draft.id
         );
         io::stderr().flush()?;
         let mut answer = String::new();
         io::stdin().read_line(&mut answer)?;
         let answer = answer.trim();
         Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
-    })
+    };
+
+    update_with_session(&mut session, &metadata, args.draft.draft, ask_to_publish)
+}
 }
 
 fn main() -> ExitCode {
