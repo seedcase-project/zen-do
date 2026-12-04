@@ -280,6 +280,7 @@ mod tests {
                 related_identifiers: vec![],
             },
             links: DepositLinks {
+                html: None,
                 bucket: None,
                 latest_draft: None,
             },
