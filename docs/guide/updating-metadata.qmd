@@ -26,7 +26,11 @@ You can always get an overview of all your Zenodo deposits using [the `list` and
 
 Unlike the `publish` command, update only changes the metadata associated with
 an existing deposit. The files in the deposit remain unchanged, and the existing
-DOI is preserved.
+DOI is preserved. Metadata fields returned by the Zenodo deposit API that
+aren't set by `.zenodo.toml` are carried forward.
+
+If the record already has a draft, `update` edits it. Publishing the draft also
+publishes any changes already saved in it.
 
 The `update` command has three important arguments:
 
@@ -35,8 +39,8 @@ The `update` command has three important arguments:
 - `--sandbox`: Update the deposit in the Zenodo sandbox instead of the main
   Zenodo website. This is useful for testing changes before updating a real
   deposit.
-- `--draft`: Update the deposit without publishing the changes to the record.
-  This allows you to review the updated deposit before publishing it.
+- `--draft`: Save the changes as a draft without prompting or publishing.
+  You can review the draft on Zenodo before publishing it.
 
 For example, to update the metadata of a deposit using the default
 `.zenodo.toml` file and without publishing the changes, run:
@@ -52,8 +56,10 @@ zen-do update --sandbox
 ```
 
 ::: {.callout-tip}
-By default, `update` asks for confirmation before making changes. To bypass this
-prompt, for example in a CI/CD workflow, run:
+By default, `update` saves your changes to a draft and then asks whether to
+publish them. If you decline, all pending draft changes are discarded and the
+published record stays unchanged. To publish without prompting, for example in
+a CI/CD workflow, run:
 
 ```bash {filename="Terminal"}
 zen-do update --yes
