@@ -289,7 +289,8 @@ mod tests {
             .replace("<github-user>", "my-org")
             .replace("<repo-name>", "zen-do")
             .replace("<output-type>", "docs")
-            .replace("relation = \"\"", "relation = \"isIdenticalTo\"");
+            .replace("relation = \"\"", "relation = \"isIdenticalTo\"")
+            .replace("upload_type = \"\"", "upload_type = \"publication\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?

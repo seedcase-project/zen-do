@@ -9,7 +9,7 @@ use toml_example::TomlExample;
 
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
-upload_type = "random"
+upload_type = "other"
 
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
@@ -380,7 +380,7 @@ mod tests {
             &metadata_path,
             r#"
         title = ""
-        upload_type = ""
+        upload_type = "poster"
         zendo_id = "my-org:my-project"
         creators = []
         related_identifiers = []
