@@ -133,12 +133,11 @@ and create a new DOI.
 `update` has one required argument, `[METADATA_PATH]` which is the path to the
 `.zenodo.toml` file. By default, it looks for the file in the working directory.
 The optional argument `--sandbox` tells the command to update a deposit in the
-sandbox environment instead of updating it in Zenodo's main environment. The
-second optional argument `--draft` updates the deposit without publishing to the
-record, making it possible to check the deposit before publishing. Lastly,
-`update` prompts for confirmation before actually updating, but with the `--yes`
-flag, that confirmation is bypassed, which is useful for continuous delivery
-workflows.
+sandbox environment instead of updating it in Zenodo's main environment.
+
+`update` saves the changes to a draft before asking whether to publish them. Use
+`--draft` to stop after saving without prompting, or `--yes` to publish without
+prompting. Declining to publish discards all pending draft changes.
 
 If no deposit exists then `update` will fail. A deposit needs to first be
 published as a record (e.g., with `publish`) before any content can be updated.
