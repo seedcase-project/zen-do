@@ -26,7 +26,11 @@ You can always get an overview of all your Zenodo deposits using [the `list` and
 
 Unlike the `publish` command, update only changes the metadata associated with
 an existing deposit. The files in the deposit remain unchanged, and the existing
-DOI is preserved.
+DOI is preserved. Metadata fields returned by the Zenodo deposit API that aren't
+set by `.zenodo.toml` are carried forward.
+
+If the record already has a draft, `update` edits it. Publishing the draft also
+publishes any changes already saved in it.
 
 The `update` command has three important arguments:
 

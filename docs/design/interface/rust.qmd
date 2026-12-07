@@ -650,10 +650,9 @@ impl Session {
 }
 ```
 
-This method takes the `Metadata` from the Zenodo TOML file and sends an update
-request to Zenodo. The response from Zenodo contains the `Deposit`, which will
-be added to `Session.deposit` to keep those states between the current session
-and the Zenodo server aligned.
+This method reads the current draft metadata and overlays the fields from
+`Metadata` before sending the update to Zenodo. It stores the returned `Deposit`
+in `Session.deposit`.
 
 ### `Session::list_deposits()` {#lib-list-deposit}
 
