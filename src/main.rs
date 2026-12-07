@@ -224,7 +224,9 @@ fn discard(args: &DiscardArgs) -> Result<String, Box<dyn Error>> {
     session.discard_deposit()?;
 
     let message = match deposit_state {
-        DepositState::InProgress => "Discarded draft changes. The published record is unchanged.".into(),
+        DepositState::InProgress => {
+            "Discarded draft changes. The published record is unchanged.".into()
+        }
         DepositState::Unsubmitted => "Deleted unpublished draft.".into(),
         _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
     };
