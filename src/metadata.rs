@@ -76,7 +76,7 @@ pub struct Metadata {
 
     // TODO: Create an UploadType enum.
     /// The type of the deposit.
-    pub upload_type: String,
+    pub upload_type: UploadType,
 
     /// This is a required ID for zen-do.
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
@@ -179,6 +179,22 @@ pub enum RelatedIdentifierRelation {
     IsRequiredBy,
     IsObsoletedBy,
     Obsoletes,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum UploadType {
+    #[default]
+    Publication,
+    Poster,
+    Presentation,
+    Dataset,
+    Image,
+    Video,
+    Software,
+    Lesson,
+    Physicalobject,
+    Other,
 }
 
 #[derive(Debug, Deserialize)]
