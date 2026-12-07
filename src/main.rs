@@ -626,6 +626,43 @@ resource_type = "test"
         assert!(citation_cff.authors[0].orcid.is_none());
     }
 
+    #[test]
+    fn sync_metadata_to_citation_cff_with_single_word_author_name() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        let metadata = r#"
+title = "Test"
+upload_type = "test"
+zendo_id = "my-org:project:book"
+version = ""
+
+[[creators]]
+name = "Plato"
+affiliation = ""
+orcid = ""
+
+[[related_identifiers]]
+identifier = "test"
+relation = "isIdenticalTo"
+resource_type = "test"
+"#;
+        fs::write(&metadata_path, metadata).unwrap();
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff_path = metadata_path.parent().unwrap().join(CitationCff::FILE_NAME);
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert_eq!(citation_cff.authors[0].given_names, None);
+        assert_eq!(citation_cff.authors[0].family_names, "Plato");
+    }
+
     fn create_zenodo_toml(temp_dir: &Path) -> (PathBuf, Metadata) {
         let metadata_path = temp_dir.join(".zenodo.toml");
 
@@ -635,7 +672,7 @@ resource_type = "test"
             upload_type: "dataset".into(),
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             creators: vec![Creator {
-                name: "Test User".into(),
+                name: "Test Middle User".into(),
                 affiliation: "Test Affiliation".into(),
                 orcid: "0000-0000-0000-0000".into(),
             }],
@@ -759,7 +796,7 @@ resource_type = "test"
             cff_version: CitationCff::CFF_VERSION.into(),
             title: "CFF Test Project".into(),
             authors: vec![CffAuthor {
-                given_names: "CFF".into(),
+                given_names: Some("CFF".into()),
                 family_names: "Test User".into(),
                 affiliation: Some("CFF Test Affiliation".into()),
                 orcid: Some("https://orcid.org/0000-0000-0000-0000".into()),
@@ -796,8 +833,8 @@ resource_type = "test"
         assert_eq!(
             citation_cff.authors,
             vec![CffAuthor {
-                given_names: metadata.creators[0].name.clone(),
-                family_names: metadata.creators[0].name.clone(),
+                given_names: Some("Test".into()),
+                family_names: "User".into(),
                 affiliation: Some(metadata.creators[0].affiliation.clone()),
                 orcid: Some(format!("https://orcid.org/{}", metadata.creators[0].orcid)),
             }]

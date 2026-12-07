@@ -169,7 +169,8 @@ impl Write for ZenodoJson {
 #[derive(Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct CffAuthor {
-    pub given_names: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub given_names: Option<String>,
     pub family_names: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub affiliation: Option<String>,
@@ -180,10 +181,18 @@ pub struct CffAuthor {
 
 impl From<&Creator> for CffAuthor {
     fn from(creator: &Creator) -> Self {
+        let name_parts: Vec<_> = creator.name.split_whitespace().collect();
+
+        let (given_names, family_names) = match name_parts.as_slice() {
+            // TODO: Update when creator.name type is changed to NonEmptyString
+            [] => (None, ""),
+            [single] => (None, *single),
+            [first, .., last] => (Some(*first), *last),
+        };
+
         Self {
-            // TODO: Not sure how to handle the name
-            given_names: creator.name.clone(),
-            family_names: creator.name.clone(),
+            given_names: given_names.map(str::to_string),
+            family_names: family_names.into(),
             affiliation: if creator.affiliation.is_empty() {
                 None
             } else {
