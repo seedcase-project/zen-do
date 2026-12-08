@@ -474,6 +474,7 @@ mod tests {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
             upload_type: "poster".into(),
+            description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
                 affiliation: "Zenodo JSON Affiliation".into(),
