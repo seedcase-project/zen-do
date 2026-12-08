@@ -10,6 +10,7 @@ use toml_example::TomlExample;
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
 upload_type = "random"
+licence = "mit"
 
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
@@ -81,6 +82,9 @@ pub struct Metadata {
     /// This is a required ID for zen-do.
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
     pub zendo_id: ZendoId,
+
+    // Open licences for the deposit
+    pub licence: OpenLicence,
 
     // TODO: Don't allow empty vec, NonEmptyVec?
     /// The creators of the deposit.
@@ -179,6 +183,25 @@ pub enum RelatedIdentifierRelation {
     IsRequiredBy,
     IsObsoletedBy,
     Obsoletes,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
+pub enum OpenLicence {
+    #[serde(rename = "cc-zero")]
+    CcZero,
+    #[serde(rename = "cc-by-4.0")]
+    CcBy4_0,
+    #[serde(rename = "cc-by-sa-4.0")]
+    CcBySa4_0,
+    #[serde(rename = "cc-by-nc-4.0")]
+    CcByNc4_0,
+    #[serde(rename = "cc-by-nc-sa-4.0")]
+    CcByNcSa4_0,
+    #[default]
+    #[serde(rename = "mit")]
+    Mit,
+    #[serde(rename = "apache-2.0")]
+    Apache2_0,
 }
 
 #[derive(Debug, Deserialize)]

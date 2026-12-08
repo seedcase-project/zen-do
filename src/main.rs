@@ -258,7 +258,8 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
+        Creator, Metadata, OpenLicence, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
+        read_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier};
@@ -445,6 +446,7 @@ mod tests {
             title: "Test Project".into(),
             version: None,
             upload_type: "book".into(),
+            licence: OpenLicence::Mit,
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             creators: vec![Creator {
                 name: "Test User".into(),
