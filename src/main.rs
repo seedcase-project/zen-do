@@ -446,6 +446,7 @@ mod tests {
             version: None,
             upload_type: "book".into(),
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
+            description: "Testing a thing".into(),
             creators: vec![Creator {
                 name: "Test User".into(),
                 affiliation: "Test Affiliation".into(),
