@@ -389,6 +389,7 @@ mod tests {
         title = ""
         upload_type = ""
         zendo_id = "my-org:my-project"
+        licence = "mit"
         creators = []
         related_identifiers = []
         "#,

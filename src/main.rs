@@ -287,7 +287,8 @@ mod tests {
             .replace("<github-user>", "my-org")
             .replace("<repo-name>", "zen-do")
             .replace("<output-type>", "docs")
-            .replace("relation = \"\"", "relation = \"isIdenticalTo\"");
+            .replace("relation = \"\"", "relation = \"isIdenticalTo\"")
+            .replace("licence = \"\"", "licence = \"mit\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
@@ -475,6 +476,7 @@ mod tests {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
             upload_type: "poster".into(),
+            licence: OpenLicence::Mit,
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
                 affiliation: "Zenodo JSON Affiliation".into(),
