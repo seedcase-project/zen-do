@@ -450,6 +450,7 @@ mod tests {
             version: None,
             upload_type: UploadType::Other,
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
+            description: "Testing a thing".into(),
             creators: vec![Creator {
                 name: "Test User".into(),
                 affiliation: "Test Affiliation".into(),
@@ -477,6 +478,7 @@ mod tests {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
             upload_type: UploadType::Poster,
+            description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
                 affiliation: "Zenodo JSON Affiliation".into(),
