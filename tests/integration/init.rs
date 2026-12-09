@@ -88,13 +88,13 @@ fn creates_file_in_custom_directory() {
 #[test]
 fn fails_if_path_points_to_file() {
     let temp_dir = tempdir().unwrap();
-    let custom_file = temp_dir.path().join("custom.toml");
-    fs::write(&custom_file, "").unwrap();
+    let file = temp_dir.path().join("file.toml");
+    fs::write(&file, "").unwrap();
 
     Command::cargo_bin("zen-do")
         .unwrap()
         .current_dir(temp_dir.path())
-        .args(["init", "custom.toml"])
+        .args(["init", "file.toml"])
         .assert()
         .failure()
         .stderr(matches_case_insensitive("not a directory"));
