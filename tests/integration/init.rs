@@ -1,5 +1,5 @@
-
 use assert_cmd::Command;
+use predicates::prelude::*;
 use std::fs;
 use tempfile::tempdir;
 
@@ -45,6 +45,10 @@ resource_type = ""
 
 "#;
 
+fn matches_case_insensitive(text: &str) -> impl Predicate<str> {
+    predicate::str::is_match(format!("(?i){text}")).unwrap()
+}
+
 #[test]
 fn creates_file_in_default_directory() {
     let temp_dir = tempdir().unwrap();
@@ -79,4 +83,53 @@ fn creates_file_in_custom_directory() {
     assert!(file_path.exists());
     let contents = fs::read_to_string(file_path).unwrap();
     assert_eq!(contents, EXPECTED_CONTENTS);
+}
+
+#[test]
+fn fails_if_path_points_to_file() {
+    let temp_dir = tempdir().unwrap();
+    let custom_file = temp_dir.path().join("custom.toml");
+    fs::write(&custom_file, "").unwrap();
+
+    Command::cargo_bin("zen-do")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .args(["init", "custom.toml"])
+        .assert()
+        .failure()
+        .stderr(matches_case_insensitive("not a directory"));
+}
+
+#[test]
+fn fails_if_directory_does_not_exist() {
+    let temp_dir = tempdir().unwrap();
+
+    Command::cargo_bin("zen-do")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .args(["init", "custom"])
+        .assert()
+        .failure()
+        .stderr(matches_case_insensitive("no such file or directory"));
+}
+
+#[test]
+fn fails_if_metadata_file_exists() {
+    let temp_dir = tempdir().unwrap();
+    let metadata_file = temp_dir.path().join(".zenodo.toml");
+    let original_contents = "original contents";
+    fs::write(&metadata_file, original_contents).unwrap();
+
+    Command::cargo_bin("zen-do")
+        .unwrap()
+        .current_dir(temp_dir.path())
+        .args(["init"])
+        .assert()
+        .failure()
+        .stderr(matches_case_insensitive("already exists"));
+
+    assert_eq!(
+        fs::read_to_string(metadata_file).unwrap(),
+        original_contents
+    );
 }

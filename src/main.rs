@@ -200,10 +200,11 @@ fn main() -> ExitCode {
     match &args.command {
         Commands::Init(args) => match init(args) {
             Ok(()) => {
-                print!("Created an empty `.zenodo.toml` file.");
+                println!("Created an empty `.zenodo.toml` file.");
             }
             Err(err) => {
-                eprint!("Error: {err}");
+                eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
             }
         },
         // TODO: Remove once implemented
