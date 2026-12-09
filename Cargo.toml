@@ -37,6 +37,7 @@ reqwest = { version = "0.13.5", features = ["blocking", "query"] }
 serde_json = "1.0.154"
 
 [dev-dependencies]
+assert_cmd = "2.2.2"
 httpmock = "0.9.0"
 temp-env = "0.3.6"
 tempfile = "3.27.0"
@@ -50,3 +51,9 @@ unwrap_used = "deny"
 [profile.dist]
 inherits = "release"
 lto = "thin"
+
+# Manually run integration tests
+[[test]]
+name = "init"
+path = "tests/integration/init.rs"
+test = false
