@@ -7,3 +7,6 @@ pub mod get_token;
 pub mod metadata;
 pub mod session;
 pub mod sync;
+
+#[cfg(test)]
+mod test_utils;

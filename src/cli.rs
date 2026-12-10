@@ -63,3 +63,91 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
     };
     Ok(message)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_utils::{create_deposit, create_session};
+    use httpmock::{Method, Mock, MockServer};
+
+    fn mock_discard(server: &MockServer) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.method(Method::POST)
+                .path(format!("{}/1/actions/discard", Session::API_PATH))
+                .header("authorization", "Bearer test-token");
+            then.status(204);
+        })
+    }
+
+    #[test]
+    fn discards_draft_changes() {
+        let server = MockServer::start();
+        let session = create_session(
+            &server,
+            Some(create_deposit(DepositState::InProgress, true)),
+        );
+        let mock_discard = mock_discard(&server);
+
+        let message = discard(session).unwrap();
+
+        mock_discard.assert();
+        assert!(message.contains("Discarded draft changes"));
+    }
+
+    #[test]
+    fn deletes_unpublished_draft() {
+        let server = MockServer::start();
+        let session = create_session(
+            &server,
+            Some(create_deposit(DepositState::Unsubmitted, false)),
+        );
+        let mock_discard = mock_discard(&server);
+
+        let message = discard(session).unwrap();
+
+        mock_discard.assert();
+        assert!(message.contains("Deleted unpublished draft"));
+    }
+
+    #[test]
+    fn no_action_if_deposit_not_found() {
+        let server = MockServer::start();
+        let session = create_session(&server, None);
+        let mock_discard = mock_discard(&server);
+
+        let message = discard(session).unwrap();
+
+        mock_discard.assert_calls(0);
+        assert_eq!(
+            message,
+            "No deposit found with zen-do ID test:test-project:test, nothing to discard."
+        );
+    }
+
+    #[test]
+    fn no_action_if_deposit_not_draft() {
+        let server = MockServer::start();
+        let session = create_session(&server, Some(create_deposit(DepositState::Done, true)));
+        let mock_discard = mock_discard(&server);
+
+        let message = discard(session).unwrap();
+
+        mock_discard.assert_calls(0);
+        assert_eq!(message, "Deposit is not a draft and cannot be discarded.");
+    }
+
+    #[test]
+    fn error_if_deposit_in_error_state() {
+        let server = MockServer::start();
+        let session = create_session(&server, Some(create_deposit(DepositState::Error, false)));
+        let mock_discard = mock_discard(&server);
+
+        let error = discard(session).unwrap_err();
+
+        mock_discard.assert_calls(0);
+        assert_eq!(
+            error.to_string(),
+            "Deposit is in an error state and cannot be discarded."
+        );
+    }
+}
