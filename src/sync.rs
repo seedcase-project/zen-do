@@ -266,6 +266,8 @@ pub struct CitationCff {
     pub title: String,
     pub message: String,
     pub authors: Vec<CffAuthor>,
+    #[serde(rename = "abstract")]
+    pub cff_abstract: String,
     pub identifiers: Vec<CffIdentifier>,
     #[serde(skip_serializing_if = "Option::is_none", rename = "type")]
     pub work_type: Option<CffWorkType>,
@@ -301,6 +303,7 @@ impl From<&Metadata> for CitationCff {
             cff_version: Self::CFF_VERSION.into(),
             title: metadata.title.clone(),
             authors: metadata.creators.iter().map(CffAuthor::from).collect(),
+            cff_abstract: metadata.description.clone(),
             message: "If you use this resource, please cite it using these metadata.".into(),
             identifiers,
             work_type: CffWorkType::from_upload_type(&metadata.upload_type),

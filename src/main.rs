@@ -594,6 +594,7 @@ authors:
         let metadata = r#"
 title = "Test"
 upload_type = "test"
+description = "Test description"
 zendo_id = "my-org:project:book"
 version = ""
 
@@ -633,6 +634,7 @@ resource_type = "test"
         let metadata = r#"
 title = "Test"
 upload_type = "test"
+description = "Test description"
 zendo_id = "my-org:project:book"
 version = ""
 
@@ -803,6 +805,7 @@ resource_type = "test"
                 affiliation: Some("CFF Test Affiliation".into()),
                 orcid: Some("https://orcid.org/0000-0000-0000-0000".into()),
             }],
+            cff_abstract: "CFF Test description".into(),
             message: "test message".into(),
             identifiers: vec![CffIdentifier {
                 value: "https://example.com".into(),
@@ -830,6 +833,7 @@ resource_type = "test"
 
     fn assert_citation_cff_matches_metadata(citation_cff: &CitationCff, metadata: &Metadata) {
         assert_eq!(citation_cff.title, metadata.title);
+        assert_eq!(citation_cff.cff_abstract, metadata.description);
         assert_eq!(citation_cff.work_type, Some(CffWorkType::Dataset));
 
         assert_eq!(
