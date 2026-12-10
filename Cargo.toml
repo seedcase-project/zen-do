@@ -56,5 +56,5 @@ lto = "thin"
 # Manually run integration tests
 [[test]]
 name = "init"
-path = "tests/integration/init.rs"
+path = "tests/init.rs"
 test = false
