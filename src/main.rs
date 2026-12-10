@@ -306,7 +306,10 @@ mod tests {
         Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
     };
     use std::{collections::BTreeMap, fs};
-    use zen_do::sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier};
+    use zen_do::{
+        metadata::UploadType,
+        sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier},
+    };
 
     #[test]
     fn test_init_command_no_prior_file() {
@@ -331,14 +334,15 @@ mod tests {
             .replace("<github-user>", "my-org")
             .replace("<repo-name>", "zen-do")
             .replace("<output-type>", "docs")
-            .replace("relation = \"\"", "relation = \"isIdenticalTo\"");
+            .replace("relation = \"\"", "relation = \"isIdenticalTo\"")
+            .replace("upload_type = \"\"", "upload_type = \"publication\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
         let metadata = read_metadata(&metadata_path).unwrap();
 
         assert_eq!(metadata.title, "");
-        assert_eq!(metadata.upload_type, "");
+        assert_eq!(metadata.upload_type, UploadType::Publication);
         assert_eq!(metadata.creators.len(), 1);
     }
 
@@ -489,7 +493,7 @@ mod tests {
         let metadata = Metadata {
             title: "Test Project".into(),
             version: None,
-            upload_type: "book".into(),
+            upload_type: UploadType::Other,
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             description: "Testing a thing".into(),
             creators: vec![Creator {
@@ -518,7 +522,7 @@ mod tests {
         let zenodo_json = ZenodoJson {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
-            upload_type: "poster".into(),
+            upload_type: UploadType::Poster,
             description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
@@ -569,7 +573,7 @@ mod tests {
             JsonRelatedIdentifier {
                 identifier: format!("urn:zendo:{}", metadata.zendo_id.as_str()),
                 relation: RelatedIdentifierRelation::IsIdenticalTo,
-                resource_type: metadata.upload_type.clone(),
+                resource_type: metadata.upload_type.as_str().to_string(),
                 scheme: Some("urn".into()),
             },
         ];
