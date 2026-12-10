@@ -10,6 +10,7 @@ use toml_example::TomlExample;
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
 upload_type = "random"
+license = "mit"
 
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
@@ -83,6 +84,9 @@ pub struct Metadata {
     /// This is a required ID for zen-do.
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
     pub zendo_id: ZendoId,
+
+    // Open licenses for the deposit
+    pub license: OpenLicense,
 
     // TODO: Don't allow empty vec, NonEmptyVec?
     /// The creators of the deposit.
@@ -184,6 +188,41 @@ pub enum RelatedIdentifierRelation {
     IsRequiredBy,
     IsObsoletedBy,
     Obsoletes,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
+pub enum OpenLicense {
+    #[serde(rename = "cc-zero")]
+    CcZero,
+    #[serde(rename = "cc-by-4.0")]
+    CcBy4_0,
+    #[serde(rename = "cc-by-sa-4.0")]
+    CcBySa4_0,
+    #[serde(rename = "cc-by-nc-4.0")]
+    CcByNc4_0,
+    #[serde(rename = "cc-by-nc-sa-4.0")]
+    CcByNcSa4_0,
+    #[default]
+    #[serde(rename = "mit")]
+    Mit,
+    #[serde(rename = "apache-2.0")]
+    Apache2_0,
+}
+
+// Implements method to convert OpenLicense type to str
+impl OpenLicense {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CcZero => "cc-zero",
+            Self::CcBy4_0 => "cc-by-4.0",
+            Self::CcBySa4_0 => "cc-by-sa-4.0",
+            Self::CcByNc4_0 => "cc-by-nc-4.0",
+            Self::CcByNcSa4_0 => "cc-by-nc-sa-4.0",
+            Self::Mit => "mit",
+            Self::Apache2_0 => "apache-2.0",
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -371,6 +410,7 @@ mod tests {
         title = ""
         upload_type = ""
         zendo_id = "my-org:my-project"
+        license = "mit"
         creators = []
         description = ""
         related_identifiers = []
