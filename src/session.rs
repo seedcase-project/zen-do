@@ -1,4 +1,4 @@
-use crate::deposit::Deposit;
+use crate::deposit::{Deposit, DepositState};
 use crate::metadata::ZendoId;
 use reqwest::header;
 use std::error::Error;
@@ -143,6 +143,52 @@ impl Session {
 
         Ok(self)
     }
+
+    /// Checks whether the deposit is a draft.
+    ///
+    /// Returns `true` if the deposit is in the `InProgress` or `Unsubmitted`
+    /// state, and `false` otherwise, including if the session has no deposit.
+    #[must_use]
+    pub fn is_draft(&self) -> bool {
+        match &self.deposit {
+            Some(deposit) => {
+                deposit.state == DepositState::InProgress
+                    || deposit.state == DepositState::Unsubmitted
+            }
+            None => false,
+        }
+    }
+
+    /// Discards the deposit draft.
+    ///
+    /// Sends a POST request to Zenodo to discard the draft. If the request
+    /// succeeds, sets `deposit` on the session to `None`.
+    ///
+    /// If the deposit has not been published, it will be deleted on Zenodo.
+    /// If the deposit has been published, any unpublished changes to it will be
+    /// discarded on Zenodo.
+    ///
+    /// Does nothing if no deposit is stored in the session.
+    ///
+    /// # Errors
+    ///
+    /// Errors if the request to Zenodo fails or if Zenodo responds with an
+    /// error status.
+    pub fn discard_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        let Some(deposit) = &self.deposit else {
+            return Ok(self);
+        };
+
+        self.connection
+            .post(format!("{}/{}/actions/discard", self.url, deposit.id))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        self.deposit = None;
+
+        Ok(self)
+    }
 }
 
 #[cfg(test)]
@@ -150,7 +196,11 @@ mod tests {
     use crate::get_token::get_token;
 
     use super::*;
-    use httpmock::{Method::GET, MockServer};
+    use crate::deposit::{DepositLinks, DepositMetadata};
+    use httpmock::{
+        Method::{GET, POST},
+        MockServer,
+    };
 
     const PATH: &str = "/api/deposit/depositions";
 
@@ -204,6 +254,36 @@ mod tests {
         session.url = reqwest::Url::parse(&server.url(PATH)).expect("ok URL");
 
         session
+    }
+
+    // Session with a specific local deposit, without making an API request.
+    fn create_session(deposit: Option<Deposit>) -> Session {
+        Session {
+            headers: header::HeaderMap::new(),
+            url: reqwest::Url::parse("https://test").expect("ok URL"),
+            connection: reqwest::blocking::Client::new(),
+            zendo_id: None,
+            deposit,
+        }
+    }
+
+    fn create_deposit(state: DepositState) -> Deposit {
+        Deposit {
+            id: 1,
+            doi: None,
+            state,
+            submitted: false,
+            files: vec![],
+            metadata: DepositMetadata {
+                title: None,
+                description: None,
+                related_identifiers: vec![],
+            },
+            links: DepositLinks {
+                bucket: None,
+                latest_draft: None,
+            },
+        }
     }
 
     fn test_zendoid() -> ZendoId {
@@ -386,5 +466,76 @@ mod tests {
 
         // Check that a deposit is found and stored.
         assert!(session.deposit.is_some());
+    }
+
+    #[test]
+    fn is_draft_false_without_deposit() {
+        let session = create_session(None);
+        assert!(!session.is_draft());
+    }
+
+    #[test]
+    fn is_draft_false_deposit_published() {
+        let session = create_session(Some(create_deposit(DepositState::Done)));
+        assert!(!session.is_draft());
+    }
+
+    #[test]
+    fn is_draft_false_deposit_error() {
+        let session = create_session(Some(create_deposit(DepositState::Error)));
+        assert!(!session.is_draft());
+    }
+
+    #[test]
+    fn is_draft_true_deposit_in_progress() {
+        let session = create_session(Some(create_deposit(DepositState::InProgress)));
+        assert!(session.is_draft());
+    }
+
+    #[test]
+    fn is_draft_true_deposit_unsubmitted() {
+        let session = create_session(Some(create_deposit(DepositState::Unsubmitted)));
+        assert!(session.is_draft());
+    }
+
+    #[test]
+    fn discard_no_op_when_no_deposit() {
+        let mut session = create_session(None);
+        session.discard_deposit().expect("discard should not error");
+        assert!(session.deposit.is_none());
+    }
+
+    #[test]
+    fn discard_succeeds_when_deposit_exists() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{}/{}/actions/discard", PATH, 1));
+            then.status(204);
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(create_deposit(DepositState::Unsubmitted));
+
+        session.discard_deposit().expect("discard should succeed");
+
+        mock.assert();
+        assert!(session.deposit.is_none());
+    }
+
+    #[test]
+    fn discard_fails_on_server_error() {
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{}/{}/actions/discard", PATH, 1));
+            then.status(500);
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(create_deposit(DepositState::Unsubmitted));
+
+        let result = session.discard_deposit();
+
+        mock.assert();
+        assert!(result.is_err());
     }
 }
