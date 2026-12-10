@@ -71,7 +71,7 @@ mod tests {
     use httpmock::MockServer;
 
     #[test]
-    fn discards_draft_changes() {
+    fn discard_deletes_draft_changes() {
         let server = MockServer::start();
         let session = create_session(
             &server,
@@ -86,7 +86,7 @@ mod tests {
     }
 
     #[test]
-    fn deletes_unpublished_draft() {
+    fn discard_deletes_unpublished_draft() {
         let server = MockServer::start();
         let session = create_session(
             &server,
@@ -101,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn no_action_if_deposit_not_found() {
+    fn discard_takes_no_action_if_deposit_not_found() {
         let server = MockServer::start();
         let session = create_session(&server, None);
         let mock_discard = mock_discard(&server, None);
@@ -116,7 +116,7 @@ mod tests {
     }
 
     #[test]
-    fn no_action_if_deposit_not_draft() {
+    fn discard_takes_no_action_if_deposit_not_draft() {
         let server = MockServer::start();
         let session = create_session(&server, Some(create_deposit(DepositState::Done, true)));
         let mock_discard = mock_discard(&server, None);
@@ -128,7 +128,7 @@ mod tests {
     }
 
     #[test]
-    fn error_if_deposit_in_error_state() {
+    fn discard_errors_if_deposit_in_error_state() {
         let server = MockServer::start();
         let session = create_session(&server, Some(create_deposit(DepositState::Error, false)));
         let mock_discard = mock_discard(&server, None);
@@ -143,7 +143,7 @@ mod tests {
     }
 
     #[test]
-    fn error_if_discard_request_fails() {
+    fn discard_errors_if_request_fails() {
         let server = MockServer::start();
         let session = create_session(
             &server,
