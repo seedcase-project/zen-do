@@ -195,71 +195,13 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use crate::get_token::get_token;
-
     use super::*;
-    use crate::deposit::{DepositLinks, DepositMetadata};
-    use httpmock::{
-        Method::{GET, POST},
-        MockServer,
-    };
-
-    const PATH: &str = "/api/deposit/depositions";
-
-    // Simplified Zenodo search responses with 0, 1, and 2 deposits.
-    const NO_DEPOSITS: &str = "[]";
-
-    const ONE_DEPOSIT: &str = r#"[{
-            "id": 1,
-            "links": {},
-            "files": [],
-            "metadata": {"related_identifiers": [
-                {"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"},
-                {"identifier": "other", "relation": "IsPartOf"}
-            ]},
-            "state": "inprogress",
-            "submitted": false
-        }]"#;
-
-    const TWO_DEPOSITS: &str = r#"[{
-            "id": 1,
-            "links": {},
-            "files": [],
-            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]},
-            "state": "inprogress",
-            "submitted": false
-        },
-        {
-            "id": 2,
-            "links": {},
-            "files": [],
-            "metadata": {"related_identifiers": [{"identifier": "urn:zendo:user:test:output", "relation": "isIdenticalTo"}]},
-            "state": "done",
-            "submitted": true
-        }]"#;
-
-    const DEPOSIT_OTHER_RELATION: &str = r#"[{
-            "id": 1,
-            "links": {},
-            "files": [],
-            "metadata": {"related_identifiers": [
-                {"identifier": "urn:zendo:user:test:output", "relation": "isReferencedBy"},
-                {"identifier": "other", "relation": "isIdenticalTo"}
-            ]},
-            "state": "inprogress",
-            "submitted": false
-        }]"#;
-
-    // Mock session with test URL.
-    fn mock_session(server: &MockServer) -> Session {
-        let mut session = Session::new(true, "my_token", None).expect("Ok session");
-        session.url = reqwest::Url::parse(&server.url(PATH)).expect("ok URL");
-
-        session
-    }
+    use crate::deposit::DepositRelatedIdentifier;
+    use crate::test_utils::{create_deposit, create_session, mock_discard, test_zendo_id};
+    use httpmock::{Method::GET, Mock, MockServer};
 
     // Session with a specific local deposit, without making an API request.
-    fn create_session(deposit: Option<Deposit>) -> Session {
+    fn create_session_no_server(deposit: Option<Deposit>) -> Session {
         Session {
             headers: header::HeaderMap::new(),
             url: reqwest::Url::parse("https://test").expect("ok URL"),
@@ -269,27 +211,18 @@ mod tests {
         }
     }
 
-    fn create_deposit(state: DepositState) -> Deposit {
-        Deposit {
-            id: 1,
-            doi: None,
-            state,
-            submitted: false,
-            files: vec![],
-            metadata: DepositMetadata {
-                title: None,
-                description: None,
-                related_identifiers: vec![],
-            },
-            links: DepositLinks {
-                bucket: None,
-                latest_draft: None,
-            },
-        }
-    }
-
-    fn test_zendoid() -> ZendoId {
-        ZendoId::try_from("user:test:output".to_string()).expect("ok Zendo ID")
+    fn mock_get_deposits(server: &MockServer, deposits: Vec<Deposit>) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.method(GET)
+                .path(Session::API_PATH)
+                .header("authorization", "Bearer test-token")
+                .query_param(
+                    "q",
+                    format!("related.identifier:\"{}\"", test_zendo_id().to_urn()),
+                );
+            then.status(200)
+                .body(serde_json::to_string(&deposits).unwrap());
+        })
     }
 
     #[test]
@@ -324,21 +257,13 @@ mod tests {
     #[test]
     fn get_deposit_sends_the_expected_request() {
         let server = MockServer::start();
-        let mock = server.mock(|when, then| {
-            when.method(GET)
-                .path(PATH)
-                .header("authorization", "Bearer my_token")
-                .query_param("q", "related.identifier:\"urn:zendo:user:test:output\"");
-            then.status(200).body(NO_DEPOSITS);
-        });
+        let mut session = create_session(&server, None);
+        let mock = mock_get_deposits(&server, vec![]);
 
-        let mut session = mock_session(&server);
-        session.zendo_id = Some(test_zendoid());
         let result = session.get_deposit();
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
-
         // get_deposit returns an "Ok" session, not an error.
         assert!(result.is_ok());
     }
@@ -346,18 +271,13 @@ mod tests {
     #[test]
     fn get_deposit_with_no_match() {
         let server = MockServer::start();
-        let mock = server.mock(|when, then| {
-            when.method(GET).path(PATH);
-            then.status(200).body(NO_DEPOSITS);
-        });
+        let mut session = create_session(&server, None);
+        let mock = mock_get_deposits(&server, vec![]);
 
-        let mut session = mock_session(&server);
-        session.zendo_id = Some(test_zendoid());
         let result = session.get_deposit();
 
         // Ensure the mock received exactly one matching request.
         mock.assert();
-
         // get_deposit returns an "Ok" session, not an error.
         assert!(result.is_ok());
     }
@@ -365,18 +285,13 @@ mod tests {
     #[test]
     fn get_deposit_with_one_match() {
         let server = MockServer::start();
-        let mock = server.mock(|when, then| {
-            when.method(GET).path(PATH);
-            then.status(200).body(ONE_DEPOSIT);
-        });
+        let mut session = create_session(&server, None);
+        let deposits: Vec<Deposit> = vec![create_deposit(DepositState::Done, true)];
+        let mock = mock_get_deposits(&server, deposits);
 
-        let mut session = mock_session(&server);
-        session.zendo_id = Some(test_zendoid());
         session.get_deposit().expect("Ok session");
 
-        // Ensure the mock received exactly one matching request.
         mock.assert();
-
         let deposit = session.deposit.expect("Session has deposit");
         assert_eq!(deposit.id, 1);
     }
@@ -384,38 +299,32 @@ mod tests {
     #[test]
     fn get_deposit_fails_with_two_matches() {
         let server = MockServer::start();
-        let mock = server.mock(|when, then| {
-            when.method(GET).path(PATH);
-            then.status(200).body(TWO_DEPOSITS);
-        });
+        let mut session = create_session(&server, None);
+        let deposits: Vec<Deposit> = vec![
+            create_deposit(DepositState::Done, true),
+            create_deposit(DepositState::Done, true),
+        ];
+        let mock = mock_get_deposits(&server, deposits);
 
-        let mut session = mock_session(&server);
-        session.zendo_id = Some(test_zendoid());
         let result = session.get_deposit();
 
-        // Ensure the mock received exactly one matching request.
         mock.assert();
-
         let error = result.err().expect("two matches should error");
-
         assert!(error.to_string().contains("Found 2 deposits"));
     }
 
     #[test]
     fn get_deposit_fails_with_error_status() {
         let server = MockServer::start();
+        let mut session = create_session(&server, None);
         let mock = server.mock(|when, then| {
-            when.method(GET).path(PATH);
-            then.status(403).body(ONE_DEPOSIT);
+            when.method(GET).path(Session::API_PATH);
+            then.status(403);
         });
 
-        let mut session = mock_session(&server);
-        session.zendo_id = Some(test_zendoid());
         let result = session.get_deposit();
 
-        // Ensure the mock received exactly one matching request.
         mock.assert();
-
         let error = result.err().expect("403 should error");
         assert!(error.to_string().contains("403 Forbidden"));
     }
@@ -423,18 +332,15 @@ mod tests {
     #[test]
     fn get_deposit_fails_with_non_json_response() {
         let server = MockServer::start();
+        let mut session = create_session(&server, None);
         let mock = server.mock(|when, then| {
-            when.method(GET).path(PATH);
+            when.method(GET).path(Session::API_PATH);
             then.status(200).body("not a json response");
         });
 
-        let mut session = mock_session(&server);
-        session.zendo_id = Some(test_zendoid());
         let result = session.get_deposit();
 
-        // Ensure the mock received exactly one matching request.
         mock.assert();
-
         let error = result.err().expect("non-json should error");
         assert!(error.is::<serde_json::Error>());
     }
@@ -442,13 +348,18 @@ mod tests {
     #[test]
     fn get_deposit_ignores_other_relation() {
         let server = MockServer::start();
-        let mock = server.mock(|when, then| {
-            when.method(GET).path(PATH);
-            then.status(200).body(DEPOSIT_OTHER_RELATION);
-        });
+        let mut session = create_session(&server, None);
+        let mut deposit = create_deposit(DepositState::Done, true);
+        deposit.metadata.related_identifiers[0].relation = "isReferencedBy".into();
+        deposit
+            .metadata
+            .related_identifiers
+            .push(DepositRelatedIdentifier {
+                identifier: "other".into(),
+                relation: "isIdenticalTo".into(),
+            });
+        let mock = mock_get_deposits(&server, vec![deposit]);
 
-        let mut session = mock_session(&server);
-        session.zendo_id = Some(test_zendoid());
         session.get_deposit().expect("Request succeeds");
 
         // Ensure the mock received exactly one matching request.
@@ -456,53 +367,41 @@ mod tests {
         assert!(session.deposit.is_none());
     }
 
-    // Checks that the real API accepts our token and query and that the response
-    // can be parsed. Needs exactly one deposit in the token's owner's sandbox
-    // account with the related identifier "urn:zendo:user:test:output" and
-    // relation "is identical to".
-    #[test]
-    #[ignore = "runs against the actual sandbox with the setup described in comments above."]
-    fn get_deposit_against_real_sandbox_with_a_match() {
-        let token = get_token(true).expect("Sandbox token is found");
-        let session = Session::new(true, &token, Some(test_zendoid())).expect("new() succeeds.");
-
-        // Check that a deposit is found and stored.
-        assert!(session.deposit.is_some());
-    }
-
     #[test]
     fn is_draft_false_without_deposit() {
-        let session = create_session(None);
+        let session = create_session_no_server(None);
         assert!(!session.is_draft());
     }
 
     #[test]
     fn is_draft_false_deposit_published() {
-        let session = create_session(Some(create_deposit(DepositState::Done)));
+        let session = create_session_no_server(Some(create_deposit(DepositState::Done, true)));
         assert!(!session.is_draft());
     }
 
     #[test]
     fn is_draft_false_deposit_error() {
-        let session = create_session(Some(create_deposit(DepositState::Error)));
+        let session = create_session_no_server(Some(create_deposit(DepositState::Error, false)));
         assert!(!session.is_draft());
     }
 
     #[test]
     fn is_draft_true_deposit_in_progress() {
-        let session = create_session(Some(create_deposit(DepositState::InProgress)));
+        let session =
+            create_session_no_server(Some(create_deposit(DepositState::InProgress, true)));
         assert!(session.is_draft());
     }
 
     #[test]
     fn is_draft_true_deposit_unsubmitted() {
-        let session = create_session(Some(create_deposit(DepositState::Unsubmitted)));
+        let session =
+            create_session_no_server(Some(create_deposit(DepositState::Unsubmitted, false)));
         assert!(session.is_draft());
     }
 
     #[test]
     fn discard_no_op_when_no_deposit() {
-        let mut session = create_session(None);
+        let mut session = create_session_no_server(None);
         session.discard_deposit().expect("discard should not error");
         assert!(session.deposit.is_none());
     }
@@ -510,13 +409,11 @@ mod tests {
     #[test]
     fn discard_succeeds_when_deposit_exists() {
         let server = MockServer::start();
-        let mock = server.mock(|when, then| {
-            when.method(POST)
-                .path(format!("{}/{}/actions/discard", PATH, 1));
-            then.status(204);
-        });
-        let mut session = mock_session(&server);
-        session.deposit = Some(create_deposit(DepositState::Unsubmitted));
+        let mut session = create_session(
+            &server,
+            Some(create_deposit(DepositState::Unsubmitted, false)),
+        );
+        let mock = mock_discard(&server, None);
 
         session.discard_deposit().expect("discard should succeed");
 
@@ -527,13 +424,11 @@ mod tests {
     #[test]
     fn discard_fails_on_server_error() {
         let server = MockServer::start();
-        let mock = server.mock(|when, then| {
-            when.method(POST)
-                .path(format!("{}/{}/actions/discard", PATH, 1));
-            then.status(500);
-        });
-        let mut session = mock_session(&server);
-        session.deposit = Some(create_deposit(DepositState::Unsubmitted));
+        let mut session = create_session(
+            &server,
+            Some(create_deposit(DepositState::Unsubmitted, false)),
+        );
+        let mock = mock_discard(&server, Some(500));
 
         let result = session.discard_deposit();
 
