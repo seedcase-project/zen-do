@@ -434,5 +434,6 @@ mod tests {
 
         mock.assert();
         assert!(result.is_err());
+        assert!(session.deposit.is_some());
     }
 }
