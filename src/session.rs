@@ -1,5 +1,6 @@
 use crate::deposit::{Deposit, DepositState};
-use crate::metadata::ZendoId;
+use crate::metadata::{Metadata, ZendoId};
+use crate::sync::ZenodoJson;
 use reqwest::header;
 use std::error::Error;
 
@@ -81,6 +82,97 @@ impl Session {
         session.get_deposit()?;
 
         Ok(session)
+    }
+
+    /// Opens the current deposit for editing, or keeps its existing draft.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded or the edit request fails.
+    pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        if self.is_draft() {
+            return Ok(self);
+        }
+        self.deposit_action("edit")
+    }
+
+    /// Updates the metadata of the current draft without changing its files.
+    ///
+    /// Fields present in the TOML take precedence over the existing metadata.
+    /// Other fields returned by the Zenodo deposit API are sent back unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded or if reading or updating its
+    /// metadata fails.
+    pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
+        #[derive(serde::Deserialize)]
+        struct DraftMetadata {
+            metadata: serde_json::Map<String, serde_json::Value>,
+        }
+
+        if !self.is_draft() {
+            return Err("A draft deposit is required to update its metadata.".into());
+        }
+
+        let url = self.deposit_url(None)?;
+        // The PUT replaces draft metadata, so read the full deposit instead of
+        // relying on the subset deserialised by the search response.
+        let response = self
+            .connection
+            .get(url.clone())
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let mut existing: DraftMetadata = serde_json::from_str(&response.text()?)?;
+        let changes = serde_json::to_value(ZenodoJson::from(metadata))?;
+        let serde_json::Value::Object(changes) = changes else {
+            return Err("Expected Zenodo metadata to be a JSON object.".into());
+        };
+        existing.metadata.extend(changes);
+
+        let body = serde_json::json!({ "metadata": existing.metadata });
+        self.send_and_store_deposit(self.connection.put(url).body(body.to_string()))
+    }
+
+    fn deposit_url(&self, action: Option<&str>) -> Result<reqwest::Url, Box<dyn Error>> {
+        let deposit = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit is loaded.")?;
+        let mut url = self.url.clone();
+        {
+            let mut segments = url
+                .path_segments_mut()
+                .map_err(|()| "Invalid Zenodo depositions URL.")?;
+            segments.pop_if_empty().push(&deposit.id.to_string());
+            if let Some(action) = action {
+                segments.extend(["actions", action]);
+            }
+        }
+        Ok(url)
+    }
+
+    fn deposit_action(&mut self, action: &str) -> Result<&mut Self, Box<dyn Error>> {
+        let url = self.deposit_url(Some(action))?;
+        self.send_and_store_deposit(self.connection.post(url))
+    }
+
+    /// Sends a request and stores its response without switching deposit IDs.
+    fn send_and_store_deposit(
+        &mut self,
+        request: reqwest::blocking::RequestBuilder,
+    ) -> Result<&mut Self, Box<dyn Error>> {
+        let response = request
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let deposit: Deposit = serde_json::from_str(&response.text()?)?;
+        if self.deposit.as_ref().map(|current| current.id) != Some(deposit.id) {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(deposit);
+        Ok(self)
     }
 
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
@@ -198,9 +290,10 @@ mod tests {
     use super::*;
     use crate::deposit::{DepositLinks, DepositMetadata};
     use httpmock::{
-        Method::{GET, POST},
+        Method::{GET, POST, PUT},
         MockServer,
     };
+    use serde_json::json;
 
     const PATH: &str = "/api/deposit/depositions";
 
@@ -496,6 +589,79 @@ mod tests {
     fn is_draft_true_deposit_unsubmitted() {
         let session = create_session(Some(create_deposit(DepositState::Unsubmitted)));
         assert!(session.is_draft());
+    }
+
+    #[test]
+    fn as_draft_opens_a_record_for_editing_and_reuses_the_draft() {
+        let server = MockServer::start();
+        let edit = server.mock(|when, then| {
+            when.method(POST).path(format!("{PATH}/1/actions/edit"));
+            then.status(201).json_body(json!({
+                "id": 1,
+                "state": "inprogress",
+                "submitted": true,
+                "files": [],
+                "links": {},
+                "metadata": {}
+            }));
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(Deposit {
+            submitted: true,
+            ..create_deposit(DepositState::Done)
+        });
+
+        session.as_draft().expect("open the record for editing");
+        session.as_draft().expect("reuse the editable draft");
+
+        edit.assert();
+        assert!(session.is_draft());
+    }
+
+    #[test]
+    fn update_deposit_overlays_toml_fields_and_preserves_other_metadata() {
+        let server = MockServer::start();
+        let metadata: Metadata =
+            toml::from_str(crate::metadata::EXAMPLE_METADATA).expect("valid TOML fixture");
+        let draft = json!({
+            "id": 1,
+            "state": "inprogress",
+            "submitted": true,
+            "files": [],
+            "links": {},
+            "metadata": {
+                "title": "Original title",
+                "description": "Original description",
+                "notes": "Keep these notes",
+                "version": "1.0"
+            }
+        });
+        let read = server.mock(|when, then| {
+            when.method(GET).path(format!("{PATH}/1"));
+            then.status(200).json_body_obj(&draft);
+        });
+        let mut updated = draft.clone();
+        updated["metadata"] =
+            serde_json::to_value(ZenodoJson::from(&metadata)).expect("serializable metadata");
+        updated["metadata"]["notes"] = json!("Keep these notes");
+        updated["metadata"]["version"] = json!("1.0");
+        let put = server.mock(|when, then| {
+            when.method(PUT)
+                .path(format!("{PATH}/1"))
+                .header("authorization", "Bearer my_token")
+                .json_body(json!({ "metadata": updated["metadata"] }));
+            then.status(200).json_body_obj(&updated);
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(serde_json::from_value(draft).expect("valid draft fixture"));
+
+        session.update_deposit(&metadata).expect("save the draft");
+
+        read.assert();
+        put.assert();
+        let saved = session.deposit.expect("updated deposit");
+        assert_eq!(saved.metadata.title, Some(metadata.title));
+        assert_eq!(saved.metadata.description, Some(metadata.description));
     }
 
     #[test]
