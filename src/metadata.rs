@@ -206,6 +206,7 @@ pub enum OpenLicense {
 
 // Implements method to convert OpenLicense type to str
 impl OpenLicense {
+    #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::CcZero => "cc-zero",

@@ -1,6 +1,4 @@
-use crate::metadata::{
-    Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation,
-};
+use crate::metadata::{Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, error::Error, fs, path::Path};
 
