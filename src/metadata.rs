@@ -14,6 +14,8 @@ upload_type = "random"
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
 
+description = "random"
+
 [[creators]]
 name = "Tip Top"
 affiliation = "University"
@@ -86,6 +88,9 @@ pub struct Metadata {
     /// The creators of the deposit.
     #[toml_example(default = creators, nesting)]
     pub creators: Vec<Creator>,
+
+    /// The description of the deposit.
+    pub description: String,
 
     /// Identifiers related to the deposit.
     #[toml_example(default = related_identifiers, nesting)]
@@ -367,6 +372,7 @@ mod tests {
         upload_type = ""
         zendo_id = "my-org:my-project"
         creators = []
+        description = ""
         related_identifiers = []
         "#,
         )
