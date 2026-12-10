@@ -671,6 +671,7 @@ resource_type = "test"
             version: None,
             upload_type: "dataset".into(),
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
+            description: "Testing a thing".into(),
             creators: vec![Creator {
                 name: "Test Middle User".into(),
                 affiliation: "Test Affiliation".into(),
@@ -724,6 +725,7 @@ resource_type = "test"
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
             upload_type: "poster".into(),
+            description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
                 affiliation: "Zenodo JSON Affiliation".into(),
