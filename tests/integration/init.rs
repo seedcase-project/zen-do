@@ -15,6 +15,9 @@ upload_type = ""
 # This is a required ID for zen-do.
 zendo_id = "<github-user>:<repo-name>:<output-type>"
 
+# The description of the deposit.
+description = ""
+
 # The creators of the deposit.
 # The type containing the details of the creator/author of a Zenodo deposit.
 [[creators]]
