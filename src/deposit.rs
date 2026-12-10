@@ -88,6 +88,9 @@ pub enum DepositState {
 /// Links Zenodo includes with a deposit. Only keeping the ones zen-do needs.
 #[derive(Debug, Deserialize)]
 pub struct DepositLinks {
+    /// URL of the deposit or record in the Zenodo web interface.
+    pub html: Option<String>,
+
     /// URL to upload files to.
     pub bucket: Option<String>,
 
