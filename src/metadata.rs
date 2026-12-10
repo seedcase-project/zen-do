@@ -204,6 +204,21 @@ pub enum OpenLicense {
     Apache2_0,
 }
 
+// Implements method to convert OpenLicense type to str
+impl OpenLicense {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CcZero => "cc-zero",
+            Self::CcBy4_0 => "cc-by-4.0",
+            Self::CcBySa4_0 => "cc-by-sa-4.0",
+            Self::CcByNc4_0 => "cc-by-nc-4.0",
+            Self::CcByNcSa4_0 => "cc-by-nc-sa-4.0",
+            Self::Mit => "mit",
+            Self::Apache2_0 => "apache-2.0",
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct RelatedIdentifierCheck {
     pub identifier: String,
