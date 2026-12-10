@@ -15,6 +15,8 @@ license = "mit"
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
 
+description = "random"
+
 [[creators]]
 name = "Tip Top"
 affiliation = "University"
@@ -30,7 +32,7 @@ resource_type = "test"
 // type for it?
 
 // Create deserialize check for the zen-do urn:
-#[derive(Debug, Deserialize, Serialize, PartialEq, Default)]
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
 #[serde(try_from = "String")]
 pub struct ZendoId(String);
 
@@ -90,6 +92,9 @@ pub struct Metadata {
     /// The creators of the deposit.
     #[toml_example(default = creators, nesting)]
     pub creators: Vec<Creator>,
+
+    /// The description of the deposit.
+    pub description: String,
 
     /// Identifiers related to the deposit.
     #[toml_example(default = related_identifiers, nesting)]
@@ -407,6 +412,7 @@ mod tests {
         zendo_id = "my-org:my-project"
         license = "mit"
         creators = []
+        description = ""
         related_identifiers = []
         "#,
         )
