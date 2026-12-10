@@ -1,5 +1,5 @@
 use crate::metadata::{
-    Creator, Metadata, OpenLicence, RelatedIdentifier, RelatedIdentifierRelation,
+    Creator, Metadata, OpenLicense, RelatedIdentifier, RelatedIdentifierRelation,
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, error::Error, fs, path::Path};
@@ -91,7 +91,7 @@ pub struct ZenodoJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     pub upload_type: String,
-    pub licence: OpenLicence,
+    pub license: OpenLicense,
     pub creators: Vec<JsonCreator>,
     pub related_identifiers: Vec<JsonRelatedIdentifier>,
 
@@ -117,7 +117,7 @@ impl From<&Metadata> for ZenodoJson {
         Self {
             title: metadata.title.clone(),
             version: metadata.version.clone(),
-            licence: metadata.licence.clone(),
+            license: metadata.license.clone(),
             upload_type: metadata.upload_type.clone(),
             creators: metadata.creators.iter().map(JsonCreator::from).collect(),
             related_identifiers,

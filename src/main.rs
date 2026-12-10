@@ -258,7 +258,7 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, Metadata, OpenLicence, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
+        Creator, Metadata, OpenLicense, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
         read_metadata,
     };
     use std::{collections::BTreeMap, fs};
@@ -288,7 +288,7 @@ mod tests {
             .replace("<repo-name>", "zen-do")
             .replace("<output-type>", "docs")
             .replace("relation = \"\"", "relation = \"isIdenticalTo\"")
-            .replace("licence = \"\"", "licence = \"mit\"");
+            .replace("license = \"\"", "license = \"mit\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
@@ -447,7 +447,7 @@ mod tests {
             title: "Test Project".into(),
             version: None,
             upload_type: "book".into(),
-            licence: OpenLicence::Mit,
+            license: OpenLicense::Mit,
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             creators: vec![Creator {
                 name: "Test User".into(),
@@ -476,7 +476,7 @@ mod tests {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
             upload_type: "poster".into(),
-            licence: OpenLicence::Mit,
+            license: OpenLicense::Mit,
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
                 affiliation: "Zenodo JSON Affiliation".into(),
