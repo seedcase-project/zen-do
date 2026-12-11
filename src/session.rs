@@ -98,40 +98,19 @@ impl Session {
 
     /// Updates the metadata of the current draft without changing its files.
     ///
-    /// Fields present in the TOML take precedence over the existing metadata.
-    /// Other fields returned by the Zenodo deposit API are sent back unchanged.
+    /// The contents of the TOML file completely overwrite any changes made
+    /// through the Zenodo website/API.
     ///
     /// # Errors
     ///
-    /// Returns an error if no draft is loaded or if reading or updating its
-    /// metadata fails.
+    /// Returns an error if no draft is loaded or the update request fails.
     pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
-        #[derive(serde::Deserialize)]
-        struct DraftMetadata {
-            metadata: serde_json::Map<String, serde_json::Value>,
-        }
-
         if !self.is_draft() {
             return Err("A draft deposit is required to update its metadata.".into());
         }
 
         let url = self.deposit_url(None)?;
-        // The PUT replaces draft metadata, so read the full deposit instead of
-        // relying on the subset deserialised by the search response.
-        let response = self
-            .connection
-            .get(url.clone())
-            .headers(self.headers.clone())
-            .send()?
-            .error_for_status()?;
-        let mut existing: DraftMetadata = serde_json::from_str(&response.text()?)?;
-        let changes = serde_json::to_value(ZenodoJson::from(metadata))?;
-        let serde_json::Value::Object(changes) = changes else {
-            return Err("Expected Zenodo metadata to be a JSON object.".into());
-        };
-        existing.metadata.extend(changes);
-
-        let body = serde_json::json!({ "metadata": existing.metadata });
+        let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
         self.send_and_store_deposit(self.connection.put(url).body(body.to_string()))
     }
 
@@ -619,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn update_deposit_overlays_toml_fields_and_preserves_other_metadata() {
+    fn update_deposit_replaces_metadata_and_sends_the_zendo_id() {
         let server = MockServer::start();
         let metadata: Metadata =
             toml::from_str(crate::metadata::EXAMPLE_METADATA).expect("valid TOML fixture");
@@ -632,7 +611,7 @@ mod tests {
             "metadata": {
                 "title": "Original title",
                 "description": "Original description",
-                "notes": "Keep these notes",
+                "notes": "Original notes",
                 "version": "1.0"
             }
         });
@@ -640,16 +619,37 @@ mod tests {
             when.method(GET).path(format!("{PATH}/1"));
             then.status(200).json_body_obj(&draft);
         });
+        // Expect only TOML-derived metadata: neither version nor notes is sent.
+        let expected_metadata = json!({
+            "title": "Random",
+            "upload_type": "random",
+            "description": "random",
+            "creators": [{
+                "name": "Tip Top",
+                "affiliation": "University",
+                "orcid": "12345"
+            }],
+            "related_identifiers": [
+                {
+                    "identifier": "random",
+                    "relation": "isIdenticalTo",
+                    "resource_type": "test"
+                },
+                {
+                    "identifier": "urn:zendo:my-org:project:book",
+                    "relation": "isIdenticalTo",
+                    "resource_type": "random",
+                    "scheme": "urn"
+                }
+            ]
+        });
         let mut updated = draft.clone();
-        updated["metadata"] =
-            serde_json::to_value(ZenodoJson::from(&metadata)).expect("serializable metadata");
-        updated["metadata"]["notes"] = json!("Keep these notes");
-        updated["metadata"]["version"] = json!("1.0");
+        updated["metadata"] = expected_metadata.clone();
         let put = server.mock(|when, then| {
             when.method(PUT)
                 .path(format!("{PATH}/1"))
                 .header("authorization", "Bearer my_token")
-                .json_body(json!({ "metadata": updated["metadata"] }));
+                .json_body(json!({ "metadata": expected_metadata }));
             then.status(200).json_body_obj(&updated);
         });
         let mut session = mock_session(&server);
@@ -657,11 +657,12 @@ mod tests {
 
         session.update_deposit(&metadata).expect("save the draft");
 
-        read.assert();
+        read.assert_calls(0);
         put.assert();
         let saved = session.deposit.expect("updated deposit");
         assert_eq!(saved.metadata.title, Some(metadata.title));
         assert_eq!(saved.metadata.description, Some(metadata.description));
+        assert!(saved.has_zendo_id(&metadata.zendo_id));
     }
 
     #[test]
