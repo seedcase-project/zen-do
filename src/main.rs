@@ -4,7 +4,10 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use zen_do::deposit::DepositState;
+use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
+use zen_do::session::Session;
 use zen_do::sync::{CitationCff, ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -196,6 +199,42 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
     }
 }
 
+fn discard(args: &DiscardArgs) -> Result<String, Box<dyn Error>> {
+    let zendo_id = read_metadata(&args.metadata_path.metadata_path)?.zendo_id;
+    let token = get_token(args.sandbox.sandbox)?;
+    let mut session = Session::new(args.sandbox.sandbox, &token, Some(zendo_id.clone()))?;
+
+    let Some(deposit_state) = session
+        .deposit
+        .as_ref()
+        .map(|deposit| deposit.state.clone())
+    else {
+        return Ok(format!(
+            "No deposit found with zen-do ID {}, nothing to discard.",
+            zendo_id.as_str()
+        ));
+    };
+
+    if deposit_state == DepositState::Error {
+        return Err("Deposit is in an error state and cannot be discarded.".into());
+    }
+
+    if !session.is_draft() {
+        return Ok("Deposit is not a draft and cannot be discarded.".into());
+    }
+
+    session.discard_deposit()?;
+
+    let message = match deposit_state {
+        DepositState::InProgress => {
+            "Discarded draft changes. The published record is unchanged.".into()
+        }
+        DepositState::Unsubmitted => "Deleted unpublished draft.".into(),
+        _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
+    };
+    Ok(message)
+}
+
 fn main() -> ExitCode {
     let args = Cli::parse();
 
@@ -239,9 +278,15 @@ fn main() -> ExitCode {
             }
         },
 
-        // TODO: Remove once implemented
-        #[allow(unused_variables)]
-        Commands::Discard(args) => todo!("Not started yet"),
+        Commands::Discard(args) => match discard(args) {
+            Ok(message) => {
+                println!("{message}");
+            }
+            Err(err) => {
+                eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
+            }
+        },
 
         // TODO: Remove once implemented
         #[allow(unused_variables)]
