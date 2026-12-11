@@ -114,6 +114,19 @@ impl Session {
         self.send_and_store_deposit(self.connection.put(url).body(body.to_string()))
     }
 
+    /// Publishes the current draft and stores the resulting record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded or the publish request fails.
+    pub fn publish_deposit(&mut self) -> Result<(), Box<dyn Error>> {
+        if !self.is_draft() {
+            return Err("A draft deposit is required to publish its changes.".into());
+        }
+        self.deposit_action("publish")?;
+        Ok(())
+    }
+
     fn deposit_url(&self, action: Option<&str>) -> Result<reqwest::Url, Box<dyn Error>> {
         let deposit = self
             .deposit
@@ -663,6 +676,31 @@ mod tests {
         assert_eq!(saved.metadata.title, Some(metadata.title));
         assert_eq!(saved.metadata.description, Some(metadata.description));
         assert!(saved.has_zendo_id(&metadata.zendo_id));
+    }
+
+    #[test]
+    fn publish_deposit_stores_the_published_record() {
+        let server = MockServer::start();
+        let publish = server.mock(|when, then| {
+            when.method(POST).path(format!("{PATH}/1/actions/publish"));
+            then.status(202).json_body(json!({
+                "id": 1,
+                "state": "done",
+                "submitted": true,
+                "files": [],
+                "links": {},
+                "metadata": {}
+            }));
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(create_deposit(DepositState::Unsubmitted));
+
+        session.publish_deposit().expect("publish the draft");
+
+        publish.assert();
+        let record = session.deposit.expect("published record");
+        assert_eq!(record.state, DepositState::Done);
+        assert!(record.submitted);
     }
 
     #[test]

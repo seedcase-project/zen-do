@@ -643,13 +643,13 @@ The signature is:
 
 ```rust
 impl Session {
-    pub fn publish_deposit(&self) -> Result<(), Error>
+    pub fn publish_deposit(&mut self) -> Result<(), Error>
 }
 ```
 
 This method sends a [publish](https://developers.zenodo.org/?shell#publish)
-request to Zenodo on the deposit. Returns nothing to indicate the end of the
-pipeline.
+request to Zenodo on the draft. It stores the returned record in
+`Session.deposit` so callers can use its metadata and links.
 
 ### `Session::update_deposit()` {#lib-update-deposit}
 
