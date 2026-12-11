@@ -8,7 +8,7 @@ use zen_do::deposit::DepositState;
 use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
 use zen_do::session::Session;
-use zen_do::sync::{ZenodoJson, sync_format};
+use zen_do::sync::{CitationCff, ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
 /// Common publishing tasks with Zenodo from the terminal.
@@ -140,6 +140,7 @@ struct PublishArgs {
 #[derive(clap::ValueEnum, Clone, Debug)]
 enum ToFormats {
     ZenodoJson,
+    CitationCff,
 }
 
 #[derive(Args, Debug)]
@@ -194,6 +195,7 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
 
     match args.to {
         ToFormats::ZenodoJson => sync_format::<ZenodoJson>(&metadata, parent),
+        ToFormats::CitationCff => sync_format::<CitationCff>(&metadata, parent),
     }
 }
 
@@ -303,10 +305,14 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId, read_metadata,
+        Creator, EXAMPLE_METADATA, Metadata, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
+        read_metadata,
     };
     use std::{collections::BTreeMap, fs};
-    use zen_do::sync::{FormatFileName, JsonCreator, JsonRelatedIdentifier};
+    use zen_do::sync::{
+        CffAuthor, CffIdentifier, CffIdentifierType, CffWorkType, CitationCff, FormatFileName,
+        JsonCreator, JsonRelatedIdentifier,
+    };
 
     #[test]
     fn test_init_command_no_prior_file() {
@@ -361,7 +367,7 @@ mod tests {
     }
 
     #[test]
-    fn sync_returns_error_when_metadata_path_missing() {
+    fn sync_returns_error_when_metadata_file_missing() {
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
 
@@ -483,26 +489,273 @@ mod tests {
         assert_eq!(zenodo_json.extra, BTreeMap::new());
     }
 
+    #[test]
+    fn sync_metadata_to_new_citation_cff() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let (metadata_path, metadata) = create_zenodo_toml(temp_dir.path());
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff_path = metadata_path.parent().unwrap().join(CitationCff::FILE_NAME);
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert_citation_cff_matches_metadata(&citation_cff, &metadata);
+        assert_eq!(citation_cff.extra, BTreeMap::new());
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+        assert!(!citation_cff.message.is_empty());
+    }
+
+    #[test]
+    fn sync_metadata_to_existing_citation_cff_no_extra_fields() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let (metadata_path, metadata) = create_zenodo_toml(temp_dir.path());
+        let (citation_cff_path, old_citation_cff) = create_citation_cff(temp_dir.path(), None);
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert_citation_cff_matches_metadata(&citation_cff, &metadata);
+        assert_eq!(citation_cff.extra, old_citation_cff.extra);
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+        assert_eq!(citation_cff.message, old_citation_cff.message);
+    }
+
+    #[test]
+    fn sync_metadata_to_existing_citation_cff_with_extra_fields() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let (metadata_path, metadata) = create_zenodo_toml(temp_dir.path());
+        let extra = BTreeMap::from([
+            ("repository-code".into(), "https://example.com".into()),
+            (
+                "keywords".into(),
+                serde_yaml::Value::Sequence(vec!["test".into()]),
+            ),
+        ]);
+        let (citation_cff_path, old_citation_cff) =
+            create_citation_cff(temp_dir.path(), Some(extra));
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert_citation_cff_matches_metadata(&citation_cff, &metadata);
+        assert_eq!(citation_cff.extra, old_citation_cff.extra);
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+        assert_eq!(citation_cff.message, old_citation_cff.message);
+    }
+
+    #[test]
+    fn sync_metadata_to_existing_citation_cff_with_missing_fields() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let (metadata_path, metadata) = create_zenodo_toml(temp_dir.path());
+        let citation_cff_path = temp_dir.path().join(CitationCff::FILE_NAME);
+        fs::write(
+            &citation_cff_path,
+            // Missing version, message, title, affiliation, ORCID
+            r#"
+authors:
+  - given-names: Old
+    family-names: User
+"#,
+        )
+        .unwrap();
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert_citation_cff_matches_metadata(&citation_cff, &metadata);
+        assert_eq!(citation_cff.extra, BTreeMap::new());
+        assert_eq!(citation_cff.cff_version, CitationCff::CFF_VERSION);
+    }
+
+    #[test]
+    fn sync_metadata_to_citation_cff_with_no_match_for_upload_type() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        fs::write(&metadata_path, EXAMPLE_METADATA).unwrap();
+        let (citation_cff_path, old_citation_cff) = create_citation_cff(temp_dir.path(), None);
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert_eq!(citation_cff.work_type, old_citation_cff.work_type);
+    }
+
+    #[test]
+    fn sync_returns_error_when_citation_cff_unsupported_version() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let (metadata_path, _) = create_zenodo_toml(temp_dir.path());
+        let citation_cff_path = temp_dir.path().join(CitationCff::FILE_NAME);
+        fs::write(&citation_cff_path, "cff-version: 1.3.0").unwrap();
+
+        assert!(
+            sync(&SyncArgs {
+                metadata_path: MetadataPathArg {
+                    metadata_path: metadata_path.clone(),
+                },
+                to: ToFormats::CitationCff,
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn sync_metadata_to_citation_cff_omits_empty_fields() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        let metadata = r#"
+title = "Test"
+upload_type = "test"
+description = "Test description"
+zendo_id = "my-org:project:book"
+version = ""
+
+[[creators]]
+name = "Test Test"
+affiliation = ""
+orcid = ""
+
+[[related_identifiers]]
+identifier = "test"
+relation = "isIdenticalTo"
+resource_type = "test"
+"#;
+        fs::write(&metadata_path, metadata).unwrap();
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff_path = metadata_path.parent().unwrap().join(CitationCff::FILE_NAME);
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        // TODO: Uncomment once Metadata types have been updated
+        // assert!(citation_cff.version.is_none());
+        assert!(citation_cff.authors[0].affiliation.is_none());
+        assert!(citation_cff.authors[0].orcid.is_none());
+    }
+
+    #[test]
+    fn sync_metadata_to_citation_cff_with_single_word_author_name() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let metadata_path = temp_dir.path().join(".zenodo.toml");
+        let metadata = r#"
+title = "Test"
+upload_type = "test"
+description = "Test description"
+zendo_id = "my-org:project:book"
+version = ""
+
+[[creators]]
+name = "Plato"
+affiliation = ""
+orcid = ""
+
+[[related_identifiers]]
+identifier = "test"
+relation = "isIdenticalTo"
+resource_type = "test"
+"#;
+        fs::write(&metadata_path, metadata).unwrap();
+
+        sync(&SyncArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: metadata_path.clone(),
+            },
+            to: ToFormats::CitationCff,
+        })
+        .unwrap();
+
+        let citation_cff_path = metadata_path.parent().unwrap().join(CitationCff::FILE_NAME);
+        let citation_cff = read_citation_cff(&citation_cff_path);
+
+        assert_eq!(citation_cff.authors[0].given_names, None);
+        assert_eq!(citation_cff.authors[0].family_names, "Plato");
+    }
+
     fn create_zenodo_toml(temp_dir: &Path) -> (PathBuf, Metadata) {
         let metadata_path = temp_dir.join(".zenodo.toml");
 
         let metadata = Metadata {
             title: "Test Project".into(),
             version: None,
-            upload_type: "book".into(),
+            upload_type: "dataset".into(),
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             description: "Testing a thing".into(),
             creators: vec![Creator {
-                name: "Test User".into(),
+                name: "Test Middle User".into(),
                 affiliation: "Test Affiliation".into(),
-                orcid: "ABC".into(),
+                orcid: "0000-0000-0000-0000".into(),
             }],
-            related_identifiers: vec![RelatedIdentifier {
-                identifier: "abcd123".into(),
-                relation: RelatedIdentifierRelation::IsIdenticalTo,
-                resource_type: "book".into(),
-                scheme: None,
-            }],
+            related_identifiers: vec![
+                RelatedIdentifier {
+                    identifier: "abcd123".into(),
+                    relation: RelatedIdentifierRelation::IsIdenticalTo,
+                    resource_type: "book".into(),
+                    scheme: None,
+                },
+                RelatedIdentifier {
+                    identifier: "10.1000/111".into(),
+                    relation: RelatedIdentifierRelation::IsIdenticalTo,
+                    resource_type: "book".into(),
+                    scheme: Some("doi".into()),
+                },
+                RelatedIdentifier {
+                    identifier: "https://example.com/project".into(),
+                    relation: RelatedIdentifierRelation::IsIdenticalTo,
+                    resource_type: "book".into(),
+                    scheme: Some("url".into()),
+                },
+                RelatedIdentifier {
+                    identifier: "swh:1:dir:0123456789abcdef0123456789abcdef01234567".into(),
+                    relation: RelatedIdentifierRelation::IsIdenticalTo,
+                    resource_type: "book".into(),
+                    scheme: Some("swh".into()),
+                },
+                RelatedIdentifier {
+                    identifier: "10.1000/112".into(),
+                    relation: RelatedIdentifierRelation::IsDerivedFrom,
+                    resource_type: "book".into(),
+                    scheme: Some("doi".into()),
+                },
+            ],
         };
         let contents = toml::to_string_pretty(&metadata).unwrap();
         fs::write(&metadata_path, contents).unwrap();
@@ -559,23 +812,109 @@ mod tests {
                 orcid: metadata.creators[0].orcid.clone(),
             }]
         );
-        let expected_related_identifiers = vec![
-            JsonRelatedIdentifier {
-                identifier: metadata.related_identifiers[0].identifier.clone(),
-                relation: metadata.related_identifiers[0].relation.clone(),
-                resource_type: metadata.related_identifiers[0].resource_type.clone(),
-                scheme: metadata.related_identifiers[0].scheme.clone(),
-            },
-            JsonRelatedIdentifier {
-                identifier: format!("urn:zendo:{}", metadata.zendo_id.as_str()),
-                relation: RelatedIdentifierRelation::IsIdenticalTo,
-                resource_type: metadata.upload_type.clone(),
-                scheme: Some("urn".into()),
-            },
-        ];
+        let mut expected_related_identifiers = metadata
+            .related_identifiers
+            .iter()
+            .map(|related_identifier| JsonRelatedIdentifier {
+                identifier: related_identifier.identifier.clone(),
+                relation: related_identifier.relation.clone(),
+                resource_type: related_identifier.resource_type.clone(),
+                scheme: related_identifier.scheme.clone(),
+            })
+            .collect::<Vec<_>>();
+
+        expected_related_identifiers.push(JsonRelatedIdentifier {
+            identifier: metadata.zendo_id.to_urn(),
+            relation: RelatedIdentifierRelation::IsIdenticalTo,
+            resource_type: metadata.upload_type.clone(),
+            scheme: Some("urn".into()),
+        });
         assert_eq!(
             zenodo_json.related_identifiers,
             expected_related_identifiers
+        );
+    }
+
+    fn create_citation_cff(
+        temp_dir: &Path,
+        extra: Option<BTreeMap<String, serde_yaml::Value>>,
+    ) -> (PathBuf, CitationCff) {
+        let citation_cff_path = temp_dir.join(CitationCff::FILE_NAME);
+
+        let citation_cff = CitationCff {
+            cff_version: CitationCff::CFF_VERSION.into(),
+            title: "CFF Test Project".into(),
+            authors: vec![CffAuthor {
+                given_names: Some("CFF".into()),
+                family_names: "Test User".into(),
+                affiliation: Some("CFF Test Affiliation".into()),
+                orcid: Some("https://orcid.org/0000-0000-0000-0000".into()),
+            }],
+            cff_abstract: "CFF Test description".into(),
+            message: "test message".into(),
+            identifiers: vec![CffIdentifier {
+                value: "https://example.com".into(),
+                identifier_type: CffIdentifierType::Url,
+            }],
+            work_type: Some(CffWorkType::Software),
+            version: None,
+            extra: extra.unwrap_or_default(),
+        };
+
+        fs::write(
+            &citation_cff_path,
+            serde_yaml::to_string(&citation_cff).unwrap(),
+        )
+        .unwrap();
+
+        (citation_cff_path, citation_cff)
+    }
+
+    fn read_citation_cff(path: &Path) -> CitationCff {
+        assert!(path.is_file());
+        let contents = fs::read_to_string(path).unwrap();
+        serde_yaml::from_str(&contents).unwrap()
+    }
+
+    fn assert_citation_cff_matches_metadata(citation_cff: &CitationCff, metadata: &Metadata) {
+        assert_eq!(citation_cff.title, metadata.title);
+        assert_eq!(citation_cff.cff_abstract, metadata.description);
+        assert_eq!(citation_cff.work_type, Some(CffWorkType::Dataset));
+
+        assert_eq!(
+            citation_cff.authors,
+            vec![CffAuthor {
+                given_names: Some("Test".into()),
+                family_names: "User".into(),
+                affiliation: Some(metadata.creators[0].affiliation.clone()),
+                orcid: Some(format!("https://orcid.org/{}", metadata.creators[0].orcid)),
+            }]
+        );
+
+        assert_eq!(
+            citation_cff.identifiers,
+            vec![
+                CffIdentifier {
+                    value: metadata.related_identifiers[0].identifier.clone(),
+                    identifier_type: CffIdentifierType::Other,
+                },
+                CffIdentifier {
+                    value: metadata.related_identifiers[1].identifier.clone(),
+                    identifier_type: CffIdentifierType::Doi,
+                },
+                CffIdentifier {
+                    value: metadata.related_identifiers[2].identifier.clone(),
+                    identifier_type: CffIdentifierType::Url,
+                },
+                CffIdentifier {
+                    value: metadata.related_identifiers[3].identifier.clone(),
+                    identifier_type: CffIdentifierType::Swh,
+                },
+                CffIdentifier {
+                    value: metadata.zendo_id.to_urn(),
+                    identifier_type: CffIdentifierType::Other,
+                },
+            ]
         );
     }
 }

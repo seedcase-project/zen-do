@@ -19,7 +19,7 @@ supported or planned to be supported:
   | Status                | Format                                                                                      | `--to` value       |
   | --------------------- | ------------------------------------------------------------------------------------------- | ------------------ |
   | {{< var done >}}      | [`.zenodo.json`](https://help.zenodo.org/docs/github/describe-software/zenodo-json/)        | `zenodo-json`      |
-  | {{< var wip >}}       | [`CITATION.cff`](https://citation-file-format.github.io/)                                   | `citation-cff`     |
+  | {{< var done >}}      | [`CITATION.cff`](https://citation-file-format.github.io/)                                   | `citation-cff`     |
   | {{< var planned >}}   | [`_quarto.yml`](https://quarto.org/docs/projects/quarto-projects.html#project-metadata)     | `quarto-yml`       |
   | {{< var planned >}}   | [`pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)   | `pyproject-toml`   |
   | {{< var planned >}}   | [`codemeta.json`](https://codemeta.github.io/)                                              | `codemeta-json`    |
