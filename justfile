@@ -85,6 +85,11 @@ format-justfile:
 test-rust:
     cargo test
 
+# Run the integration tests in the `tests/` folder
+# Integration tests have to be registered in Cargo.toml
+test-integration:
+    cargo test --test init
+
 # Build the code documentation
 build-rust-docs:
     cargo doc
