@@ -302,7 +302,7 @@ flowchart TD
     no_deposit_output[/"Nothing"/]
 
     decision_is_draft{"Already a draft?"}
-    leave_draft{"Leave as draft?"}
+    decision_leave_draft{"Leave as draft?"}
     decision_publish{"Publish?"}
 
     sandbox --> token
@@ -318,10 +318,10 @@ flowchart TD
     session --> is_draft --> decision_is_draft
     decision_is_draft -->|yes| update_deposit
     decision_is_draft -->|no| as_draft
-    as_draft & metadata --> update_deposit --> leave_draft
-    draft --> leave_draft
-    leave_draft -->|yes| deposit_output
-    leave_draft -->|no| confirm_publish
+    as_draft & metadata --> update_deposit --> decision_leave_draft
+    draft --> decision_leave_draft
+    decision_leave_draft -->|yes| deposit_output
+    decision_leave_draft -->|no| confirm_publish
     yes --> confirm_publish
     confirm_publish --> decision_publish
     decision_publish -->|yes| publish --> deposit_output
