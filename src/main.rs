@@ -52,10 +52,11 @@ enum Commands {
     /// use `update`.
     Publish(PublishArgs),
 
-    /// Update the metadata of an existing Zenodo record from `.zenodo.toml`.
+    /// Replace the metadata of a previously published Zenodo record.
     ///
-    /// Doesn't create a new DOI or change any files, only updates the
-    /// metadata.
+    /// Reads `.zenodo.toml` by default. Missing required fields cause an error.
+    /// Omitted optional fields are cleared when the draft is published. The
+    /// files and DOI stay unchanged.
     Update(UpdateArgs),
 }
 
