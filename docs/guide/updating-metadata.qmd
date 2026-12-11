@@ -28,6 +28,12 @@ Unlike the `publish` command, update only changes the metadata associated with
 an existing deposit. The files in the deposit remain unchanged, and the existing
 DOI is preserved.
 
+`update` replaces the draft's metadata using `.zenodo.toml`. If you leave out a
+required field, `zen-do` will stop with an error. If you leave out an optional
+field, `zen-do` will silently delete any existing data for that field on Zenodo.
+For example, if you leave out `version`, publishing the draft will remove the
+version already on Zenodo.
+
 If the record already has a draft, `update` edits it. Publishing the draft then
 publishes any changes made in it.
 
