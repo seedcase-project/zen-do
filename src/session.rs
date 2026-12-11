@@ -31,6 +31,8 @@ pub struct Session {
 }
 
 impl Session {
+    pub const API_PATH: &str = "/api/deposit/depositions";
+
     /// Creates a new session for sending requests to Zenodo.
     ///
     /// Sets up the authorisation header, the depositions URL, and a reusable
@@ -68,7 +70,7 @@ impl Session {
         );
 
         let host = if sandbox { "sandbox.zenodo" } else { "zenodo" };
-        let url = reqwest::Url::parse(&format!("https://{host}.org/api/deposit/depositions"))?;
+        let url = reqwest::Url::parse(&format!("https://{host}.org{}", Self::API_PATH))?;
 
         let mut session = Session {
             headers,

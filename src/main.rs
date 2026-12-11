@@ -4,7 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use zen_do::deposit::DepositState;
+use zen_do::cli::{DiscardArgs, MetadataPathArg, SandboxArg, discard};
 use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
 use zen_do::session::Session;
@@ -57,20 +57,6 @@ enum Commands {
 }
 
 #[derive(Args, Debug)]
-struct SandboxArg {
-    /// Whether to use the Zenodo sandbox environment (for testing).
-    #[arg(long, short, default_value_t = false)]
-    sandbox: bool,
-}
-
-#[derive(Args, Debug)]
-struct MetadataPathArg {
-    /// The path to `.zenodo.toml`.
-    #[arg(default_value = ".zenodo.toml")]
-    metadata_path: PathBuf,
-}
-
-#[derive(Args, Debug)]
 struct DraftArg {
     /// Whether to save the deposit as a draft without publishing it.
     #[arg(long, short, default_value_t = false)]
@@ -100,15 +86,6 @@ struct UpdateArgs {
 
     #[command(flatten)]
     draft: DraftArg,
-}
-
-#[derive(Args, Debug)]
-struct DiscardArgs {
-    #[command(flatten)]
-    metadata_path: MetadataPathArg,
-
-    #[command(flatten)]
-    sandbox: SandboxArg,
 }
 
 #[derive(Args, Debug)]
@@ -199,40 +176,10 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
     }
 }
 
-fn discard(args: &DiscardArgs) -> Result<String, Box<dyn Error>> {
-    let zendo_id = read_metadata(&args.metadata_path.metadata_path)?.zendo_id;
-    let token = get_token(args.sandbox.sandbox)?;
-    let mut session = Session::new(args.sandbox.sandbox, &token, Some(zendo_id.clone()))?;
-
-    let Some(deposit_state) = session
-        .deposit
-        .as_ref()
-        .map(|deposit| deposit.state.clone())
-    else {
-        return Ok(format!(
-            "No deposit found with zen-do ID {}, nothing to discard.",
-            zendo_id.as_str()
-        ));
-    };
-
-    if deposit_state == DepositState::Error {
-        return Err("Deposit is in an error state and cannot be discarded.".into());
-    }
-
-    if !session.is_draft() {
-        return Ok("Deposit is not a draft and cannot be discarded.".into());
-    }
-
-    session.discard_deposit()?;
-
-    let message = match deposit_state {
-        DepositState::InProgress => {
-            "Discarded draft changes. The published record is unchanged.".into()
-        }
-        DepositState::Unsubmitted => "Deleted unpublished draft.".into(),
-        _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
-    };
-    Ok(message)
+fn create_session(metadata_path: &Path, sandbox: bool) -> Result<Session, Box<dyn Error>> {
+    let zendo_id = read_metadata(metadata_path)?.zendo_id;
+    let token = get_token(sandbox)?;
+    Session::new(sandbox, &token, Some(zendo_id.clone()))
 }
 
 fn main() -> ExitCode {
@@ -278,15 +225,18 @@ fn main() -> ExitCode {
             }
         },
 
-        Commands::Discard(args) => match discard(args) {
-            Ok(message) => {
-                println!("{message}");
+        Commands::Discard(args) => {
+            let result = create_session(&args.metadata_path.metadata_path, args.sandbox.sandbox)
+                .and_then(discard);
+
+            match result {
+                Ok(message) => println!("{message}"),
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    return ExitCode::FAILURE;
+                }
             }
-            Err(err) => {
-                eprintln!("Error: {err}");
-                return ExitCode::FAILURE;
-            }
-        },
+        }
 
         // TODO: Remove once implemented
         #[allow(unused_variables)]
