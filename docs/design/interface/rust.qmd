@@ -270,9 +270,11 @@ flowchart TD
 
 ### {{< var wip >}} `update()` {#cli-update}
 
-`update()` saves the metadata to a draft before asking whether to publish.
-`--yes` skips the confirmation, and `--draft` stops after saving without
-prompting. Declining to publish discards the draft.
+`update()` requires a previously published record. It saves the metadata to a
+draft before asking whether to publish. `--draft` stops after saving without
+prompting. Otherwise, `confirm_publish()` prompts unless `--yes` is set.
+Declining to publish discards all pending draft changes and leaves the published
+record unchanged.
 
 ```{mermaid}
 %%| label: fig-update-cli
@@ -288,18 +290,20 @@ flowchart TD
 
     token["get_token()"]
     session[("Session::new()")]
-    published_record{"Published record<br>found?"}
-    confirm_publish["Confirm publication"]
-    confirmed{"Confirmed?"}
+    confirm_publish["confirm_publish(yes)"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
+    is_draft["is_draft()"]
     as_draft["as_draft()"]
     update_deposit["update_deposit()"]
     publish["publish_deposit()"]
     discard_deposit["discard_deposit()"]
-    output[/"Deposit<br>or nothing"/]
-    error[/"Error"/]
+    deposit_output[/"Deposit"/]
+    no_deposit_output[/"Nothing"/]
+
+    decision_is_draft{"Already a draft?"}
     leave_draft{"Leave as draft?"}
+    decision_publish{"Publish?"}
 
     sandbox --> token
     sandbox & token -->
@@ -311,17 +315,17 @@ flowchart TD
 
     metadata -->|add ID| session
 
-    session --> published_record
-    published_record -->|no| error
-    published_record -->|yes| as_draft
+    session --> is_draft --> decision_is_draft
+    decision_is_draft -->|yes| update_deposit
+    decision_is_draft -->|no| as_draft
     as_draft & metadata --> update_deposit --> leave_draft
     draft --> leave_draft
-    leave_draft -->|yes| output
+    leave_draft -->|yes| deposit_output
     leave_draft -->|no| confirm_publish
-    yes -->|skip prompt| confirm_publish
-    confirm_publish --> confirmed
-    confirmed -->|yes| publish --> output
-    confirmed -->|no| discard_deposit -->|published record unchanged| output
+    yes --> confirm_publish
+    confirm_publish --> decision_publish
+    decision_publish -->|yes| publish --> deposit_output
+    decision_publish -->|no| discard_deposit --> no_deposit_output
 ```
 
 ## Library code
