@@ -270,8 +270,11 @@ flowchart TD
 
 ### {{< var wip >}} `update()` {#cli-update}
 
-Like with [`publish()`](#cli-publish), `--draft` and `--yes` mean slightly
-different things.
+`update()` requires a previously published record. It saves the metadata to a
+draft before asking whether to publish. `--draft` stops after saving without
+prompting. Otherwise, `confirm_publish()` prompts unless `--yes` is set.
+Declining to publish discards all pending draft changes and leaves the published
+record unchanged.
 
 ```{mermaid}
 %%| label: fig-update-cli
@@ -287,8 +290,7 @@ flowchart TD
 
     token["get_token()"]
     session[("Session::new()")]
-    has_deposit["has_deposit()"]
-    confirm_publish["confirm_publish()"]
+    confirm_publish["confirm_publish(yes)"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
     is_draft["is_draft()"]
@@ -296,32 +298,16 @@ flowchart TD
     update_deposit["update_deposit()"]
     publish["publish_deposit()"]
     discard_deposit["discard_deposit()"]
-    output[/"Deposit<br>or nothing"/]
+    deposit_output[/"Deposit"/]
+    no_deposit_output[/"Nothing"/]
 
-    decision_publish{"publish?"}
-    decision_make_draft{"make draft?"}
-    decision_is_draft{"is_draft?"}
+    decision_is_draft{"Already a draft?"}
+    decision_leave_draft{"Leave as draft?"}
+    decision_publish{"Publish?"}
 
     sandbox --> token
     sandbox & token -->
       session
-
-    draft -->
-      decision_make_draft -->|true| output
-
-    session -->
-      has_deposit -->
-      is_draft -->
-      decision_is_draft -->|false| as_draft
-
-    decision_is_draft --> |true| update_deposit
-
-    as_draft & metadata -->
-      update_deposit -->
-      decision_make_draft -->|false| decision_publish
-
-    decision_publish -->|true| publish -->
-      output
 
     metadata_path -->
       read_metadata -->
@@ -329,10 +315,17 @@ flowchart TD
 
     metadata -->|add ID| session
 
-    yes -->
-      confirm_publish -->
-      decision_publish -->|false| discard_deposit -->
-      output
+    session --> is_draft --> decision_is_draft
+    decision_is_draft -->|yes| update_deposit
+    decision_is_draft -->|no| as_draft
+    as_draft & metadata --> update_deposit --> decision_leave_draft
+    draft --> decision_leave_draft
+    decision_leave_draft -->|yes| deposit_output
+    decision_leave_draft -->|no| confirm_publish
+    yes --> confirm_publish
+    confirm_publish --> decision_publish
+    decision_publish -->|yes| publish --> deposit_output
+    decision_publish -->|no| discard_deposit --> no_deposit_output
 ```
 
 ## Library code
@@ -661,10 +654,8 @@ impl Session {
 }
 ```
 
-This method takes the `Metadata` from the Zenodo TOML file and sends an update
-request to Zenodo. The response from Zenodo contains the `Deposit`, which will
-be added to `Session.deposit` to keep those states between the current session
-and the Zenodo server aligned.
+This method updates the current draft using `Metadata` from `.zenodo.toml`. It
+stores the `Deposit` returned by Zenodo in `Session.deposit`.
 
 ### `Session::list_deposits()` {#lib-list-deposit}
 

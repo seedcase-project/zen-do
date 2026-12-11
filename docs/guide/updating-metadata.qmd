@@ -28,6 +28,15 @@ Unlike the `publish` command, update only changes the metadata associated with
 an existing deposit. The files in the deposit remain unchanged, and the existing
 DOI is preserved.
 
+`update` replaces the draft's metadata using `.zenodo.toml`. If you leave out a
+required field, `zen-do` will stop with an error. If you leave out an optional
+field, `zen-do` will silently delete any existing data for that field on Zenodo.
+For example, if you leave out `version`, publishing the draft will remove the
+version already on Zenodo.
+
+If the record already has a draft, `update` edits it. Publishing the draft then
+publishes any changes made in it.
+
 The `update` command has three important arguments:
 
 - `[METADATA_PATH]`: The path to the `.zenodo.toml` file. If no path is
@@ -35,8 +44,8 @@ The `update` command has three important arguments:
 - `--sandbox`: Update the deposit in the Zenodo sandbox instead of the main
   Zenodo website. This is useful for testing changes before updating a real
   deposit.
-- `--draft`: Update the deposit without publishing the changes to the record.
-  This allows you to review the updated deposit before publishing it.
+- `--draft`: Save the changes as a draft without prompting or publishing. You
+  can review the draft on Zenodo before publishing it.
 
 For example, to update the metadata of a deposit using the default
 `.zenodo.toml` file and without publishing the changes, run:
@@ -52,8 +61,10 @@ zen-do update --sandbox
 ```
 
 ::: {.callout-tip}
-By default, `update` asks for confirmation before making changes. To bypass this
-prompt, for example in a CI/CD workflow, run:
+By default, `update` saves your changes to a draft and then asks whether to
+publish them. If you decline, all pending draft changes are discarded and the
+published record stays unchanged. To publish without prompting, for example in a
+CI/CD workflow, run:
 
 ```bash {filename="Terminal"}
 zen-do update --yes
