@@ -28,7 +28,8 @@ Unlike the `publish` command, update only changes the metadata associated with
 an existing deposit. The files in the deposit remain unchanged, and the existing
 DOI is preserved.
 
-If the record already has a draft, `update` edits it. Publishing the draft then publishes any changes made in it.
+If the record already has a draft, `update` edits it. Publishing the draft then
+publishes any changes made in it.
 
 The `update` command has three important arguments:
 
