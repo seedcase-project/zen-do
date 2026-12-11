@@ -654,8 +654,8 @@ impl Session {
 }
 ```
 
-This method updates the current draft using `Metadata` from `.zenodo.toml`.
-It stores the `Deposit` returned by Zenodo in `Session.deposit`.
+This method updates the current draft using `Metadata` from `.zenodo.toml`. It
+stores the `Deposit` returned by Zenodo in `Session.deposit`.
 
 ### `Session::list_deposits()` {#lib-list-deposit}
 
