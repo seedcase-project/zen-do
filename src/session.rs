@@ -86,106 +86,102 @@ impl Session {
 
     /// Opens the current deposit for editing, or keeps its existing draft.
     ///
+    /// Stores the editable draft returned by Zenodo in `Session.deposit`.
+    ///
     /// # Errors
     ///
-    /// Returns an error if no deposit is loaded or the edit request fails.
+    /// Returns an error if no deposit is loaded, the edit request fails, or
+    /// Zenodo returns an invalid response or a different deposit ID.
     pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         if self.is_draft() {
             return Ok(self);
         }
-        self.deposit_action("edit")
+
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit is loaded.")?
+            .id;
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/edit", self.url))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        let draft: Deposit = serde_json::from_str(&response.text()?)?;
+        if draft.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(draft);
+        Ok(self)
     }
 
     /// Updates the metadata of the current draft without changing its files.
     ///
-    /// Fields present in the TOML take precedence over the existing metadata.
-    /// Other fields returned by the Zenodo deposit API are sent back unchanged.
+    /// The contents of the TOML file completely overwrite any changes made
+    /// through the Zenodo website/API.
     ///
     /// # Errors
     ///
-    /// Returns an error if no draft is loaded or if reading or updating its
-    /// metadata fails.
+    /// Returns an error if no draft is loaded, the update request fails, or
+    /// Zenodo returns an invalid response or a different deposit ID.
     pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
-        #[derive(serde::Deserialize)]
-        struct DraftMetadata {
-            metadata: serde_json::Map<String, serde_json::Value>,
-        }
-
         if !self.is_draft() {
             return Err("A draft deposit is required to update its metadata.".into());
         }
 
-        let url = self.deposit_url(None)?;
-        // The PUT replaces draft metadata, so read the full deposit instead of
-        // relying on the subset deserialised by the search response.
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit is loaded.")?
+            .id;
+        let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
         let response = self
             .connection
-            .get(url.clone())
+            .put(format!("{}/{id}", self.url))
             .headers(self.headers.clone())
+            .body(body.to_string())
             .send()?
             .error_for_status()?;
-        let mut existing: DraftMetadata = serde_json::from_str(&response.text()?)?;
-        let changes = serde_json::to_value(ZenodoJson::from(metadata))?;
-        let serde_json::Value::Object(changes) = changes else {
-            return Err("Expected Zenodo metadata to be a JSON object.".into());
-        };
-        existing.metadata.extend(changes);
 
-        let body = serde_json::json!({ "metadata": existing.metadata });
-        self.send_and_store_deposit(self.connection.put(url).body(body.to_string()))
+        let updated: Deposit = serde_json::from_str(&response.text()?)?;
+        if updated.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(updated);
+        Ok(self)
     }
 
     /// Publishes the current draft and stores the resulting record.
     ///
     /// # Errors
     ///
-    /// Returns an error if no draft is loaded or the publish request fails.
+    /// Returns an error if no draft is loaded, the publish request fails, or
+    /// Zenodo returns an failed status response or a different deposit ID.
     pub fn publish_deposit(&mut self) -> Result<(), Box<dyn Error>> {
         if !self.is_draft() {
             return Err("A draft deposit is required to publish its changes.".into());
         }
-        self.deposit_action("publish")?;
-        Ok(())
-    }
 
-    fn deposit_url(&self, action: Option<&str>) -> Result<reqwest::Url, Box<dyn Error>> {
-        let deposit = self
+        let id = self
             .deposit
             .as_ref()
-            .ok_or("No Zenodo deposit is loaded.")?;
-        let mut url = self.url.clone();
-        {
-            let mut segments = url
-                .path_segments_mut()
-                .map_err(|()| "Invalid Zenodo depositions URL.")?;
-            segments.pop_if_empty().push(&deposit.id.to_string());
-            if let Some(action) = action {
-                segments.extend(["actions", action]);
-            }
-        }
-        Ok(url)
-    }
-
-    fn deposit_action(&mut self, action: &str) -> Result<&mut Self, Box<dyn Error>> {
-        let url = self.deposit_url(Some(action))?;
-        self.send_and_store_deposit(self.connection.post(url))
-    }
-
-    /// Sends a request and stores its response without switching deposit IDs.
-    fn send_and_store_deposit(
-        &mut self,
-        request: reqwest::blocking::RequestBuilder,
-    ) -> Result<&mut Self, Box<dyn Error>> {
-        let response = request
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
+            .id;
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/publish", self.url))
             .headers(self.headers.clone())
             .send()?
             .error_for_status()?;
-        let deposit: Deposit = serde_json::from_str(&response.text()?)?;
-        if self.deposit.as_ref().map(|current| current.id) != Some(deposit.id) {
+
+        let published: Deposit = serde_json::from_str(&response.text()?)?;
+        if published.id != id {
             return Err("Zenodo returned an unexpected deposit ID.".into());
         }
-        self.deposit = Some(deposit);
-        Ok(self)
+        self.deposit = Some(published);
+        Ok(())
     }
 
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
@@ -609,7 +605,10 @@ mod tests {
     fn as_draft_opens_a_record_for_editing_and_reuses_the_draft() {
         let server = MockServer::start();
         let edit = server.mock(|when, then| {
-            when.method(POST).path(format!("{PATH}/1/actions/edit"));
+            when.method(POST)
+                .path(format!("{PATH}/1/actions/edit"))
+                .header("authorization", "Bearer my_token")
+                .body("");
             then.status(201).json_body(json!({
                 "id": 1,
                 "state": "inprogress",
@@ -633,7 +632,7 @@ mod tests {
     }
 
     #[test]
-    fn update_deposit_overlays_toml_fields_and_preserves_other_metadata() {
+    fn update_deposit_replaces_metadata_and_sends_the_zendo_id() {
         let server = MockServer::start();
         let metadata: Metadata =
             toml::from_str(crate::metadata::EXAMPLE_METADATA).expect("valid TOML fixture");
@@ -646,7 +645,7 @@ mod tests {
             "metadata": {
                 "title": "Original title",
                 "description": "Original description",
-                "notes": "Keep these notes",
+                "notes": "Original notes",
                 "version": "1.0"
             }
         });
@@ -654,16 +653,37 @@ mod tests {
             when.method(GET).path(format!("{PATH}/1"));
             then.status(200).json_body_obj(&draft);
         });
+        // Expect only TOML-derived metadata: neither version nor notes is sent.
+        let expected_metadata = json!({
+            "title": "Random",
+            "upload_type": "random",
+            "description": "random",
+            "creators": [{
+                "name": "Tip Top",
+                "affiliation": "University",
+                "orcid": "12345"
+            }],
+            "related_identifiers": [
+                {
+                    "identifier": "random",
+                    "relation": "isIdenticalTo",
+                    "resource_type": "test"
+                },
+                {
+                    "identifier": "urn:zendo:my-org:project:book",
+                    "relation": "isIdenticalTo",
+                    "resource_type": "random",
+                    "scheme": "urn"
+                }
+            ]
+        });
         let mut updated = draft.clone();
-        updated["metadata"] =
-            serde_json::to_value(ZenodoJson::from(&metadata)).expect("serializable metadata");
-        updated["metadata"]["notes"] = json!("Keep these notes");
-        updated["metadata"]["version"] = json!("1.0");
+        updated["metadata"] = expected_metadata.clone();
         let put = server.mock(|when, then| {
             when.method(PUT)
                 .path(format!("{PATH}/1"))
                 .header("authorization", "Bearer my_token")
-                .json_body(json!({ "metadata": updated["metadata"] }));
+                .json_body(json!({ "metadata": expected_metadata }));
             then.status(200).json_body_obj(&updated);
         });
         let mut session = mock_session(&server);
@@ -671,18 +691,22 @@ mod tests {
 
         session.update_deposit(&metadata).expect("save the draft");
 
-        read.assert();
+        read.assert_calls(0);
         put.assert();
         let saved = session.deposit.expect("updated deposit");
         assert_eq!(saved.metadata.title, Some(metadata.title));
         assert_eq!(saved.metadata.description, Some(metadata.description));
+        assert!(saved.has_zendo_id(&metadata.zendo_id));
     }
 
     #[test]
     fn publish_deposit_stores_the_published_record() {
         let server = MockServer::start();
         let publish = server.mock(|when, then| {
-            when.method(POST).path(format!("{PATH}/1/actions/publish"));
+            when.method(POST)
+                .path(format!("{PATH}/1/actions/publish"))
+                .header("authorization", "Bearer my_token")
+                .body("");
             then.status(202).json_body(json!({
                 "id": 1,
                 "state": "done",
@@ -701,6 +725,36 @@ mod tests {
         let record = session.deposit.expect("published record");
         assert_eq!(record.state, DepositState::Done);
         assert!(record.submitted);
+    }
+
+    #[test]
+    fn publish_deposit_keeps_the_draft_when_the_request_fails() {
+        let server = MockServer::start();
+        let publish = server.mock(|when, then| {
+            when.method(POST).path(format!("{PATH}/1/actions/publish"));
+            then.status(500);
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(Deposit {
+            submitted: true,
+            ..create_deposit(DepositState::InProgress)
+        });
+
+        let error = session.publish_deposit().expect_err("publish should fail");
+
+        publish.assert();
+        assert_eq!(
+            error
+                .downcast_ref::<reqwest::Error>()
+                .and_then(reqwest::Error::status),
+            Some(reqwest::StatusCode::INTERNAL_SERVER_ERROR)
+        );
+        let draft = session
+            .deposit
+            .expect("failed publish should keep the draft");
+        assert_eq!(draft.id, 1);
+        assert_eq!(draft.state, DepositState::InProgress);
+        assert!(draft.submitted);
     }
 
     #[test]
