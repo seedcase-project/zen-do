@@ -91,7 +91,7 @@ impl Session {
     /// # Errors
     ///
     /// Returns an error if no deposit is loaded, the edit request fails, or
-    /// Zenodo returns an invalid response or a different deposit ID.
+    /// Zenodo returns an failed status response or a different deposit ID.
     pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         if self.is_draft() {
             return Ok(self);
@@ -100,7 +100,7 @@ impl Session {
         let id = self
             .deposit
             .as_ref()
-            .ok_or("No Zenodo deposit is loaded.")?
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
             .id;
         let response = self
             .connection
@@ -117,7 +117,7 @@ impl Session {
         Ok(self)
     }
 
-    /// Updates the metadata of the current draft without changing its files.
+    /// Updates the metadata, but not the files, of the current draft on Zenodo.
     ///
     /// The contents of the TOML file completely overwrite any changes made
     /// through the Zenodo website/API.
@@ -125,7 +125,7 @@ impl Session {
     /// # Errors
     ///
     /// Returns an error if no draft is loaded, the update request fails, or
-    /// Zenodo returns an invalid response or a different deposit ID.
+    /// Zenodo returns an failed status response or a different deposit ID.
     pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
         if !self.is_draft() {
             return Err("A draft deposit is required to update its metadata.".into());
@@ -134,7 +134,7 @@ impl Session {
         let id = self
             .deposit
             .as_ref()
-            .ok_or("No Zenodo deposit is loaded.")?
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
             .id;
         let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
         let response = self
@@ -205,7 +205,7 @@ impl Session {
     /// status (e.g., because of a wrong token), if the response can't be
     /// parsed as a vector of deposits, or if more than one deposit matches the
     /// `ZendoId`.
-    fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+    pub fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         // See https://help.zenodo.org/guides/search/ for a guide to searching.
         let Some(zendo_id) = &self.zendo_id else {
             return Ok(self);
@@ -634,7 +634,7 @@ mod tests {
     fn update_deposit_replaces_metadata_and_sends_the_zendo_id() {
         let server = MockServer::start();
         let metadata: Metadata =
-            toml::from_str(crate::metadata::EXAMPLE_METADATA).expect("valid TOML fixture");
+            toml::from_str(crate::metadata::EXAMPLE_METADATA).expect("should be a TOML fixture");
         let draft = json!({
             "id": 1,
             "state": "inprogress",
@@ -686,7 +686,7 @@ mod tests {
             then.status(200).json_body_obj(&updated);
         });
         let mut session = mock_session(&server);
-        session.deposit = Some(serde_json::from_value(draft).expect("valid draft fixture"));
+        session.deposit = Some(serde_json::from_value(draft).expect("should be a draft fixture"));
 
         session.update_deposit(&metadata).expect("save the draft");
 
