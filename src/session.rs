@@ -86,14 +86,31 @@ impl Session {
 
     /// Opens the current deposit for editing, or keeps its existing draft.
     ///
+    /// Stores the editable draft returned by Zenodo in `Session.deposit`.
+    ///
     /// # Errors
     ///
-    /// Returns an error if no deposit is loaded or the edit request fails.
+    /// Returns an error if no deposit is loaded, the edit request fails, or
+    /// Zenodo returns an invalid response or a different deposit ID.
     pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         if self.is_draft() {
             return Ok(self);
         }
-        self.deposit_action("edit")
+
+        let url = self.deposit_url(Some("edit"))?;
+        let response = self
+            .connection
+            .post(url)
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        let draft: Deposit = serde_json::from_str(&response.text()?)?;
+        if self.deposit.as_ref().map(|current| current.id) != Some(draft.id) {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(draft);
+        Ok(self)
     }
 
     /// Updates the metadata of the current draft without changing its files.
@@ -130,11 +147,6 @@ impl Session {
             }
         }
         Ok(url)
-    }
-
-    fn deposit_action(&mut self, action: &str) -> Result<&mut Self, Box<dyn Error>> {
-        let url = self.deposit_url(Some(action))?;
-        self.send_and_store_deposit(self.connection.post(url))
     }
 
     /// Sends a request and stores its response without switching deposit IDs.
@@ -574,7 +586,10 @@ mod tests {
     fn as_draft_opens_a_record_for_editing_and_reuses_the_draft() {
         let server = MockServer::start();
         let edit = server.mock(|when, then| {
-            when.method(POST).path(format!("{PATH}/1/actions/edit"));
+            when.method(POST)
+                .path(format!("{PATH}/1/actions/edit"))
+                .header("authorization", "Bearer my_token")
+                .body("");
             then.status(201).json_body(json!({
                 "id": 1,
                 "state": "inprogress",
