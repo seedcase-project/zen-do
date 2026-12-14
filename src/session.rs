@@ -727,6 +727,36 @@ mod tests {
     }
 
     #[test]
+    fn publish_deposit_keeps_the_draft_when_the_request_fails() {
+        let server = MockServer::start();
+        let publish = server.mock(|when, then| {
+            when.method(POST).path(format!("{PATH}/1/actions/publish"));
+            then.status(500);
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(Deposit {
+            submitted: true,
+            ..create_deposit(DepositState::InProgress)
+        });
+
+        let error = session.publish_deposit().expect_err("publish should fail");
+
+        publish.assert();
+        assert_eq!(
+            error
+                .downcast_ref::<reqwest::Error>()
+                .and_then(reqwest::Error::status),
+            Some(reqwest::StatusCode::INTERNAL_SERVER_ERROR)
+        );
+        let draft = session
+            .deposit
+            .expect("failed publish should keep the draft");
+        assert_eq!(draft.id, 1);
+        assert_eq!(draft.state, DepositState::InProgress);
+        assert!(draft.submitted);
+    }
+
+    #[test]
     fn discard_no_op_when_no_deposit() {
         let mut session = create_session(None);
         session.discard_deposit().expect("discard should not error");
