@@ -307,8 +307,8 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use ::zen_do::metadata::{
-        Creator, EXAMPLE_METADATA, Metadata, OpenLicense, RelatedIdentifier, RelatedIdentifierRelation, ZendoId,
-        read_metadata,
+        Creator, EXAMPLE_METADATA, Metadata, OpenLicense, RelatedIdentifier,
+        RelatedIdentifierRelation, ZendoId, read_metadata,
     };
     use std::{collections::BTreeMap, fs};
     use zen_do::sync::{
