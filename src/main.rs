@@ -13,6 +13,9 @@ use zen_do::session::{Session, create_session};
 use zen_do::sync::{CitationCff, ZenodoJson, sync_format};
 
 const DISCARDED_DRAFT_CHANGES: &str = "Discarded draft changes. The published record is unchanged.";
+const DISCARD_DRAFT_WARNING: &str = "Declining will discard all pending draft changes.";
+const UPDATE_REQUIRES_PUBLISHED_RECORD: &str =
+    "The deposit must be published before its metadata can be updated.";
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
 /// Common publishing tasks with Zenodo from the terminal.
@@ -185,74 +188,73 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
     }
 }
 
-fn update(args: &UpdateArgs) -> Result<Option<Deposit>, Box<dyn Error>> {
-    let metadata = read_metadata(&args.metadata_path.metadata_path)?;
-    let sandbox = args.sandbox.sandbox;
-    let token = get_token(sandbox)?;
-    let mut session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
-
-    let ask_to_publish = |draft: &Deposit| -> Result<bool, Box<dyn Error>> {
-        if args.yes {
-            return Ok(true);
-        }
-        let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
-        if let Some(url) = &draft.links.html {
-            eprintln!("Review the draft: {url}");
-        }
-        eprintln!("Declining will discard all pending draft changes.");
-        eprint!(
-            "Publish metadata updates to {environment} record {}? [y/N] ",
-            draft.id
-        );
-        io::stderr().flush()?;
-        let mut answer = String::new();
-        io::stdin().read_line(&mut answer)?;
-        let answer = answer.trim();
-        Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
-    };
-
-    update_with_session(&mut session, &metadata, args.draft.draft, ask_to_publish)?;
-    Ok(session.deposit)
+fn confirm_publish(prompt: &str) -> io::Result<bool> {
+    eprint!("{prompt} [y/N] ");
+    io::stderr().flush()?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    let answer = answer.trim();
+    Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
 }
 
-fn update_with_session(
-    session: &mut Session,
+fn update(
+    mut session: Session,
     metadata: &Metadata,
-    draft: bool,
-    confirm_publish: impl FnOnce(&Deposit) -> Result<bool, Box<dyn Error>>,
-) -> Result<(), Box<dyn Error>> {
+    args: &UpdateArgs,
+    confirm: impl FnOnce(&str) -> io::Result<bool>,
+) -> Result<Option<Deposit>, Box<dyn Error>> {
     let deposit = session.deposit.as_ref().ok_or_else(|| {
         format!(
             "No Zenodo deposit matches Zendo ID '{}'.",
             metadata.zendo_id.as_str()
         )
     })?;
+    // Declining would delete a never-published draft, not just discard edits.
     if !deposit.submitted {
-        return Err("The deposit must be published before its metadata can be updated.".into());
+        return Err(UPDATE_REQUIRES_PUBLISHED_RECORD.into());
     }
     if matches!(deposit.state, DepositState::Error) {
         return Err("The Zenodo deposit is in an error state and cannot be updated.".into());
     }
     session.as_draft()?.update_deposit(metadata)?;
-    if !draft {
-        let updated_draft = session
-            .deposit
+
+    let updated_draft = session
+        .deposit
+        .as_ref()
+        .ok_or("Zenodo did not return the updated draft.")?;
+    if args.draft.draft {
+        return Ok(session.deposit);
+    }
+
+    if !args.yes {
+        let environment = if args.sandbox.sandbox {
+            "Zenodo sandbox"
+        } else {
+            "Zenodo"
+        };
+        let review_link = updated_draft
+            .links
+            .html
             .as_ref()
-            .ok_or("Zenodo did not return the updated draft.")?;
-        if !confirm_publish(updated_draft)? {
+            .map_or_else(String::new, |url| format!("Review the draft: {url}\n"));
+        let prompt = format!(
+            "{review_link}{DISCARD_DRAFT_WARNING}\nPublish metadata updates to {environment} record with Zendo ID '{}'?",
+            metadata.zendo_id.as_str()
+        );
+        if !confirm(&prompt)? {
             if !session.is_draft() {
                 return Err("A draft deposit is required to discard its changes.".into());
             }
             session.discard_deposit()?;
-            return Ok(());
+            return Ok(None);
         }
-        session.publish_deposit()?;
     }
 
-    if session.deposit.is_none() {
-        return Err("Zenodo did not return the updated deposit.".into());
-    }
-    Ok(())
+    session.publish_deposit()?;
+    let published = session
+        .deposit
+        .ok_or("Zenodo did not return the updated record.")?;
+    Ok(Some(published))
 }
 
 fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String {
@@ -328,18 +330,27 @@ fn main() -> ExitCode {
         #[allow(unused_variables)]
         Commands::Publish(args) => todo!("Not started yet"),
 
-        Commands::Update(args) => match update(args) {
-            Ok(Some(deposit)) => {
-                let target = if args.draft.draft { "draft" } else { "record" };
-                let url = get_deposit_page_url(deposit, args.sandbox.sandbox, args.draft.draft);
-                println!("Updated {target}: {url}");
+        Commands::Update(args) => {
+            let sandbox = args.sandbox.sandbox;
+            let result = read_metadata(&args.metadata_path.metadata_path).and_then(|metadata| {
+                let token = get_token(sandbox)?;
+                let session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
+                update(session, &metadata, args, confirm_publish)
+            });
+
+            match result {
+                Ok(Some(deposit)) => {
+                    let target = if args.draft.draft { "draft" } else { "record" };
+                    let url = get_deposit_page_url(deposit, sandbox, args.draft.draft);
+                    println!("Updated {target}: {url}");
+                }
+                Ok(None) => eprintln!("{DISCARDED_DRAFT_CHANGES}"),
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    return ExitCode::FAILURE;
+                }
             }
-            Ok(None) => eprintln!("{DISCARDED_DRAFT_CHANGES}"),
-            Err(err) => {
-                eprintln!("Error: {err}");
-                return ExitCode::FAILURE;
-            }
-        },
+        }
     }
 
     ExitCode::SUCCESS
@@ -384,7 +395,18 @@ mod tests {
         session
     }
 
-    fn assert_update_requests(existing_draft: bool, leave_draft: bool) {
+    fn update_test_args(draft: bool, yes: bool) -> UpdateArgs {
+        UpdateArgs {
+            metadata_path: MetadataPathArg {
+                metadata_path: PathBuf::from(".zenodo.toml"),
+            },
+            sandbox: SandboxArg { sandbox: true },
+            draft: DraftArg { draft },
+            yes,
+        }
+    }
+
+    fn assert_update_requests(existing_draft: bool, leave_draft: bool, yes: bool) {
         let metadata: Metadata =
             toml::from_str(zen_do::metadata::EXAMPLE_METADATA).expect("valid TOML fixture");
         let server = MockServer::start();
@@ -411,23 +433,25 @@ mod tests {
                 .path(format!("{DEPOSIT_PATH}/actions/publish"));
             then.status(202).json_body_obj(&published);
         });
-        let mut session =
+        let session =
             update_test_session(&server, Some(if existing_draft { draft } else { record }));
+        let args = update_test_args(leave_draft, yes);
 
-        update_with_session(&mut session, &metadata, leave_draft, |deposit| {
-            assert!(!leave_draft, "--draft must not prompt");
+        let mut prompted = false;
+        let deposit = update(session, &metadata, &args, |prompt| {
+            assert!(!leave_draft && !yes, "--draft and --yes must not prompt");
+            prompted = true;
             put.assert();
             publish.assert_calls(0);
-            assert_eq!(
-                deposit.metadata.title.as_deref(),
-                Some(metadata.title.as_str())
-            );
-            assert_eq!(deposit.links.html.as_deref(), Some(draft_page.as_str()));
+            assert!(prompt.contains(&draft_page));
+            assert!(prompt.contains(DISCARD_DRAFT_WARNING));
+            assert!(prompt.contains(&format!("Zendo ID '{}'", metadata.zendo_id.as_str())));
             Ok(true)
         })
-        .expect("update the record");
+        .expect("update the record")
+        .expect("updated deposit");
 
-        let deposit = session.deposit.expect("updated deposit");
+        assert_eq!(prompted, !leave_draft && !yes);
         assert_eq!(
             deposit.metadata.title.as_deref(),
             Some(metadata.title.as_str())
@@ -443,17 +467,17 @@ mod tests {
 
     #[test]
     fn update_publishes_changes_to_the_existing_record() {
-        assert_update_requests(false, false);
+        assert_update_requests(false, false, false);
     }
 
     #[test]
     fn update_can_leave_changes_on_an_existing_draft() {
-        assert_update_requests(true, true);
+        assert_update_requests(true, true, false);
     }
 
     #[test]
     fn update_can_open_and_save_a_draft_without_prompting() {
-        assert_update_requests(false, true);
+        assert_update_requests(false, true, false);
     }
 
     #[test]
@@ -495,9 +519,10 @@ mod tests {
                 .path(format!("{DEPOSIT_PATH}/actions/publish"));
             then.status(202);
         });
-        let mut session = update_test_session(&server, Some(draft));
+        let session = update_test_session(&server, Some(draft));
+        let args = update_test_args(false, false);
 
-        let result = update_with_session(&mut session, &Metadata::default(), false, |_| {
+        let result = update(session, &Metadata::default(), &args, |_| {
             assert_eq!(put_status, 200, "should not prompt when saving fails");
             put.assert();
             discard.assert_calls(0);
@@ -507,9 +532,8 @@ mod tests {
         put.assert();
         publish.assert_calls(0);
         if put_status == 200 {
-            result.expect("discard the draft changes");
+            assert!(result.expect("discard the draft changes").is_none());
             discard.assert();
-            assert!(session.deposit.is_none());
         } else {
             assert!(result.is_err());
             discard.assert_calls(0);
@@ -529,20 +553,20 @@ mod tests {
     #[test]
     fn update_rejects_missing_and_never_published_deposits() {
         let server = MockServer::start();
-        let mut session = update_test_session(&server, None);
         let metadata: Metadata =
             toml::from_str(zen_do::metadata::EXAMPLE_METADATA).expect("valid TOML fixture");
-        let confirm = |_: &Deposit| panic!("should not prompt without a published record");
+        let args = update_test_args(false, false);
+        let confirm = |_: &str| panic!("should not prompt without a published record");
 
-        let missing = update_with_session(&mut session, &metadata, false, confirm)
-            .expect_err("no record matches");
+        let session = update_test_session(&server, None);
+        let missing = update(session, &metadata, &args, confirm).expect_err("no record matches");
         assert!(missing.to_string().contains("No Zenodo deposit matches"));
 
         let draft = update_deposit_response("unsubmitted", false, &server.url("/deposit/1"));
-        session.deposit = Some(serde_json::from_value(draft).expect("valid draft fixture"));
-        let unpublished = update_with_session(&mut session, &metadata, false, confirm)
+        let session = update_test_session(&server, Some(draft));
+        let unpublished = update(session, &metadata, &args, confirm)
             .expect_err("record must already be published");
-        assert!(unpublished.to_string().contains("must be published"));
+        assert_eq!(unpublished.to_string(), UPDATE_REQUIRES_PUBLISHED_RECORD);
     }
 
     #[test]
