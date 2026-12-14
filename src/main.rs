@@ -245,6 +245,7 @@ fn main() -> ExitCode {
             }
             Err(err) => {
                 eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
             }
         },
         // TODO: Remove once implemented
