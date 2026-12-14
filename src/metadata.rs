@@ -76,7 +76,6 @@ pub struct Metadata {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
 
-    // TODO: Create an UploadType enum.
     /// The type of the deposit.
     pub upload_type: UploadType,
 
@@ -199,7 +198,31 @@ pub enum UploadType {
     Software,
     Lesson,
     Physicalobject,
+    Model,
+    Workflow,
+    Event,
     Other,
+}
+
+impl UploadType {
+    #[must_use]
+    pub fn uploadtype_as_str(&self) -> &'static str {
+        match self {
+            Self::Publication => "publication",
+            Self::Poster => "poster",
+            Self::Presentation => "presentation",
+            Self::Dataset => "dataset",
+            Self::Image => "image",
+            Self::Video => "video",
+            Self::Software => "software",
+            Self::Lesson => "lesson",
+            Self::Physicalobject => "physicalobject",
+            Self::Model => "model",
+            Self::Workflow => "workflow",
+            Self::Event => "event",
+            Self::Other => "other",
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

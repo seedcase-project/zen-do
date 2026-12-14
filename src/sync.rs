@@ -1,6 +1,4 @@
-use crate::metadata::{
-    Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, UploadType,
-};
+use crate::metadata::{Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, error::Error, fs, path::Path};
 
@@ -83,24 +81,6 @@ impl From<&RelatedIdentifier> for JsonRelatedIdentifier {
     }
 }
 
-impl UploadType {
-    #[must_use]
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Publication => "publication",
-            Self::Poster => "poster",
-            Self::Presentation => "presentation",
-            Self::Dataset => "dataset",
-            Self::Image => "image",
-            Self::Video => "video",
-            Self::Software => "software",
-            Self::Lesson => "lesson",
-            Self::Physicalobject => "physicalobject",
-            Self::Other => "other",
-        }
-    }
-}
-
 /// Represents the `.zenodo.json` file format.
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -108,7 +88,7 @@ pub struct ZenodoJson {
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
-    pub upload_type: UploadType,
+    pub upload_type: String,
     pub description: String,
     pub creators: Vec<JsonCreator>,
     pub related_identifiers: Vec<JsonRelatedIdentifier>,
@@ -123,7 +103,7 @@ impl From<&Metadata> for ZenodoJson {
         let zendo_id = JsonRelatedIdentifier {
             identifier: metadata.zendo_id.to_urn(),
             relation: RelatedIdentifierRelation::IsIdenticalTo,
-            resource_type: metadata.upload_type.as_str().to_string(),
+            resource_type: metadata.upload_type.uploadtype_as_str().to_string(),
 
             scheme: Some("urn".into()),
         };
@@ -136,7 +116,7 @@ impl From<&Metadata> for ZenodoJson {
         Self {
             title: metadata.title.clone(),
             version: metadata.version.clone(),
-            upload_type: metadata.upload_type.clone(),
+            upload_type: metadata.upload_type.uploadtype_as_str().to_string(),
             description: metadata.description.clone(),
             creators: metadata.creators.iter().map(JsonCreator::from).collect(),
             related_identifiers,

@@ -477,7 +477,7 @@ mod tests {
         let zenodo_json = ZenodoJson {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
-            upload_type: UploadType::Poster,
+            upload_type: "poster".into(),
             description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
@@ -509,7 +509,10 @@ mod tests {
 
     fn assert_zenodo_json_matches_metadata(zenodo_json: &ZenodoJson, metadata: &Metadata) {
         assert_eq!(zenodo_json.title, metadata.title);
-        assert_eq!(zenodo_json.upload_type, metadata.upload_type);
+        assert_eq!(
+            zenodo_json.upload_type,
+            metadata.upload_type.uploadtype_as_str()
+        );
         assert_eq!(
             zenodo_json.creators,
             vec![JsonCreator {
@@ -528,7 +531,7 @@ mod tests {
             JsonRelatedIdentifier {
                 identifier: format!("urn:zendo:{}", metadata.zendo_id.as_str()),
                 relation: RelatedIdentifierRelation::IsIdenticalTo,
-                resource_type: metadata.upload_type.as_str().to_string(),
+                resource_type: metadata.upload_type.uploadtype_as_str().to_string(),
                 scheme: Some("urn".into()),
             },
         ];
