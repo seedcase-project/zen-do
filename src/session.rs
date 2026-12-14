@@ -197,7 +197,9 @@ impl Session {
 mod tests {
     use super::*;
     use crate::deposit::DepositRelatedIdentifier;
-    use crate::test_utils::{create_deposit, create_session, mock_discard, test_zendo_id};
+    use crate::test_utils::{
+        create_test_deposit, create_test_session, create_test_zendo_id, mock_discard,
+    };
     use httpmock::{Method::GET, Mock, MockServer};
 
     // Session with a specific local deposit, without making an API request.
@@ -218,7 +220,7 @@ mod tests {
                 .header("authorization", "Bearer test-token")
                 .query_param(
                     "q",
-                    format!("related.identifier:\"{}\"", test_zendo_id().to_urn()),
+                    format!("related.identifier:\"{}\"", create_test_zendo_id().to_urn()),
                 );
             then.status(200)
                 .body(serde_json::to_string(&deposits).unwrap());
@@ -257,7 +259,7 @@ mod tests {
     #[test]
     fn get_deposit_sends_the_expected_request() {
         let server = MockServer::start();
-        let mut session = create_session(&server, None);
+        let mut session = create_test_session(&server, None);
         let mock = mock_get_deposits(&server, vec![]);
 
         let result = session.get_deposit();
@@ -271,7 +273,7 @@ mod tests {
     #[test]
     fn get_deposit_with_no_match() {
         let server = MockServer::start();
-        let mut session = create_session(&server, None);
+        let mut session = create_test_session(&server, None);
         let mock = mock_get_deposits(&server, vec![]);
 
         let result = session.get_deposit();
@@ -285,8 +287,8 @@ mod tests {
     #[test]
     fn get_deposit_with_one_match() {
         let server = MockServer::start();
-        let mut session = create_session(&server, None);
-        let deposits: Vec<Deposit> = vec![create_deposit(DepositState::Done, true)];
+        let mut session = create_test_session(&server, None);
+        let deposits: Vec<Deposit> = vec![create_test_deposit(DepositState::Done, true)];
         let mock = mock_get_deposits(&server, deposits);
 
         session.get_deposit().expect("Ok session");
@@ -299,10 +301,10 @@ mod tests {
     #[test]
     fn get_deposit_fails_with_two_matches() {
         let server = MockServer::start();
-        let mut session = create_session(&server, None);
+        let mut session = create_test_session(&server, None);
         let deposits: Vec<Deposit> = vec![
-            create_deposit(DepositState::Done, true),
-            create_deposit(DepositState::Done, true),
+            create_test_deposit(DepositState::Done, true),
+            create_test_deposit(DepositState::Done, true),
         ];
         let mock = mock_get_deposits(&server, deposits);
 
@@ -316,7 +318,7 @@ mod tests {
     #[test]
     fn get_deposit_fails_with_error_status() {
         let server = MockServer::start();
-        let mut session = create_session(&server, None);
+        let mut session = create_test_session(&server, None);
         let mock = server.mock(|when, then| {
             when.method(GET).path(Session::API_PATH);
             then.status(403);
@@ -332,7 +334,7 @@ mod tests {
     #[test]
     fn get_deposit_fails_with_non_json_response() {
         let server = MockServer::start();
-        let mut session = create_session(&server, None);
+        let mut session = create_test_session(&server, None);
         let mock = server.mock(|when, then| {
             when.method(GET).path(Session::API_PATH);
             then.status(200).body("not a json response");
@@ -348,8 +350,8 @@ mod tests {
     #[test]
     fn get_deposit_ignores_other_relation() {
         let server = MockServer::start();
-        let mut session = create_session(&server, None);
-        let mut deposit = create_deposit(DepositState::Done, true);
+        let mut session = create_test_session(&server, None);
+        let mut deposit = create_test_deposit(DepositState::Done, true);
         deposit.metadata.related_identifiers[0].relation = "isReferencedBy".into();
         deposit
             .metadata
@@ -375,27 +377,28 @@ mod tests {
 
     #[test]
     fn is_draft_false_deposit_published() {
-        let session = create_session_no_server(Some(create_deposit(DepositState::Done, true)));
+        let session = create_session_no_server(Some(create_test_deposit(DepositState::Done, true)));
         assert!(!session.is_draft());
     }
 
     #[test]
     fn is_draft_false_deposit_error() {
-        let session = create_session_no_server(Some(create_deposit(DepositState::Error, false)));
+        let session =
+            create_session_no_server(Some(create_test_deposit(DepositState::Error, false)));
         assert!(!session.is_draft());
     }
 
     #[test]
     fn is_draft_true_deposit_in_progress() {
         let session =
-            create_session_no_server(Some(create_deposit(DepositState::InProgress, true)));
+            create_session_no_server(Some(create_test_deposit(DepositState::InProgress, true)));
         assert!(session.is_draft());
     }
 
     #[test]
     fn is_draft_true_deposit_unsubmitted() {
         let session =
-            create_session_no_server(Some(create_deposit(DepositState::Unsubmitted, false)));
+            create_session_no_server(Some(create_test_deposit(DepositState::Unsubmitted, false)));
         assert!(session.is_draft());
     }
 
@@ -409,9 +412,9 @@ mod tests {
     #[test]
     fn discard_succeeds_when_deposit_exists() {
         let server = MockServer::start();
-        let mut session = create_session(
+        let mut session = create_test_session(
             &server,
-            Some(create_deposit(DepositState::Unsubmitted, false)),
+            Some(create_test_deposit(DepositState::Unsubmitted, false)),
         );
         let mock = mock_discard(&server, None);
 
@@ -424,9 +427,9 @@ mod tests {
     #[test]
     fn discard_fails_on_server_error() {
         let server = MockServer::start();
-        let mut session = create_session(
+        let mut session = create_test_session(
             &server,
-            Some(create_deposit(DepositState::Unsubmitted, false)),
+            Some(create_test_deposit(DepositState::Unsubmitted, false)),
         );
         let mock = mock_discard(&server, Some(500));
 
