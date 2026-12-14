@@ -241,10 +241,10 @@ fn main() -> ExitCode {
     match &args.command {
         Commands::Init(args) => match init(args) {
             Ok(()) => {
-                print!("Created an empty `.zenodo.toml` file.");
+                println!("Created an empty `.zenodo.toml` file.");
             }
             Err(err) => {
-                eprint!("Error: {err}");
+                eprintln!("Error: {err}");
             }
         },
         // TODO: Remove once implemented
@@ -257,10 +257,10 @@ fn main() -> ExitCode {
 
         Commands::Sync(args) => match sync(args) {
             Ok(()) => {
-                print!("Synced metadata.");
+                println!("Synced metadata.");
             }
             Err(err) => {
-                eprint!("Error: {err}");
+                eprintln!("Error: {err}");
             }
         },
 
