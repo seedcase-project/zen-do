@@ -2,6 +2,7 @@ use crate::deposit::DepositState;
 use crate::session::Session;
 use clap::Args;
 use std::error::Error;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 #[derive(Args, Debug)]
@@ -62,6 +63,20 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
         _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
     };
     Ok(message)
+}
+
+/// Prompts on stderr and returns whether the user confirms publication.
+///
+/// # Errors
+///
+/// Returns an error if flushing stderr or reading the reply fails.
+pub fn confirm_publish(prompt: &str) -> io::Result<bool> {
+    eprint!("{prompt} [y/N] ");
+    io::stderr().flush()?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    let answer = answer.trim();
+    Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
 }
 
 #[cfg(test)]

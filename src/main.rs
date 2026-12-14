@@ -2,10 +2,10 @@
 
 use clap::{Args, Parser, Subcommand};
 use std::error::Error;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use zen_do::cli::{DiscardArgs, MetadataPathArg, SandboxArg, discard};
+use zen_do::cli::{DiscardArgs, MetadataPathArg, SandboxArg, confirm_publish, discard};
 use zen_do::deposit::{Deposit, DepositState};
 use zen_do::get_token::get_token;
 use zen_do::metadata::{Metadata, read_metadata, set_version, write_metadata_example};
@@ -186,15 +186,6 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
         ToFormats::ZenodoJson => sync_format::<ZenodoJson>(&metadata, parent),
         ToFormats::CitationCff => sync_format::<CitationCff>(&metadata, parent),
     }
-}
-
-fn confirm_publish(prompt: &str) -> io::Result<bool> {
-    eprint!("{prompt} [y/N] ");
-    io::stderr().flush()?;
-    let mut answer = String::new();
-    io::stdin().read_line(&mut answer)?;
-    let answer = answer.trim();
-    Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
 }
 
 fn update(
