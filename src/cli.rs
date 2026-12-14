@@ -1,8 +1,10 @@
 use crate::deposit::DepositState;
+use crate::get_token::get_token;
+use crate::metadata::read_metadata;
 use crate::session::Session;
 use clap::Args;
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Args, Debug)]
 pub struct SandboxArg {
@@ -25,6 +27,18 @@ pub struct DiscardArgs {
 
     #[command(flatten)]
     pub sandbox: SandboxArg,
+}
+
+/// Creates a session.
+///
+/// # Errors
+///
+/// Errors if reading the metadata file or the token fails, or if the session
+/// couldn't be initialised.
+pub fn create_session(metadata_path: &Path, sandbox: bool) -> Result<Session, Box<dyn Error>> {
+    let zendo_id = read_metadata(metadata_path)?.zendo_id;
+    let token = get_token(sandbox)?;
+    Session::new(sandbox, &token, Some(zendo_id.clone()))
 }
 
 /// Discards the deposit in the session.
