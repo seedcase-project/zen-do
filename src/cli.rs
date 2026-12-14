@@ -67,15 +67,15 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{create_deposit, create_session, mock_discard};
+    use crate::test_utils::{create_test_deposit, create_test_session, mock_discard};
     use httpmock::MockServer;
 
     #[test]
     fn discard_deletes_draft_changes() {
         let server = MockServer::start();
-        let session = create_session(
+        let session = create_test_session(
             &server,
-            Some(create_deposit(DepositState::InProgress, true)),
+            Some(create_test_deposit(DepositState::InProgress, true)),
         );
         let mock_discard = mock_discard(&server, None);
 
@@ -88,9 +88,9 @@ mod tests {
     #[test]
     fn discard_deletes_unpublished_draft() {
         let server = MockServer::start();
-        let session = create_session(
+        let session = create_test_session(
             &server,
-            Some(create_deposit(DepositState::Unsubmitted, false)),
+            Some(create_test_deposit(DepositState::Unsubmitted, false)),
         );
         let mock_discard = mock_discard(&server, None);
 
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn discard_takes_no_action_if_deposit_not_found() {
         let server = MockServer::start();
-        let session = create_session(&server, None);
+        let session = create_test_session(&server, None);
         let mock_discard = mock_discard(&server, None);
 
         let message = discard(session).unwrap();
@@ -118,7 +118,8 @@ mod tests {
     #[test]
     fn discard_takes_no_action_if_deposit_not_draft() {
         let server = MockServer::start();
-        let session = create_session(&server, Some(create_deposit(DepositState::Done, true)));
+        let session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
         let mock_discard = mock_discard(&server, None);
 
         let message = discard(session).unwrap();
@@ -130,7 +131,10 @@ mod tests {
     #[test]
     fn discard_errors_if_deposit_in_error_state() {
         let server = MockServer::start();
-        let session = create_session(&server, Some(create_deposit(DepositState::Error, false)));
+        let session = create_test_session(
+            &server,
+            Some(create_test_deposit(DepositState::Error, false)),
+        );
         let mock_discard = mock_discard(&server, None);
 
         let error = discard(session).unwrap_err();
@@ -145,9 +149,9 @@ mod tests {
     #[test]
     fn discard_errors_if_request_fails() {
         let server = MockServer::start();
-        let session = create_session(
+        let session = create_test_session(
             &server,
-            Some(create_deposit(DepositState::Unsubmitted, false)),
+            Some(create_test_deposit(DepositState::Unsubmitted, false)),
         );
         let mock_discard = mock_discard(&server, Some(500));
 
