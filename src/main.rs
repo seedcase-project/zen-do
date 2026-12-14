@@ -49,10 +49,11 @@ enum Commands {
     /// use `update`.
     Publish(PublishArgs),
 
-    /// Updates a deposit's or record's metadata from `.zenodo.toml`.
+    /// Replace the metadata of a previously published Zenodo deposit.
     ///
-    /// Doesn't create a new DOI or change any files, only updates the
-    /// metadata.
+    /// Reads `.zenodo.toml` by default. Missing required fields cause an error.
+    /// Omitted optional fields are cleared when the draft is published. The
+    /// files and DOI stay unchanged.
     Update(UpdateArgs),
 }
 
@@ -285,10 +286,11 @@ fn main() -> ExitCode {
     match &args.command {
         Commands::Init(args) => match init(args) {
             Ok(()) => {
-                print!("Created an empty `.zenodo.toml` file.");
+                println!("Created an empty `.zenodo.toml` file.");
             }
             Err(err) => {
-                eprint!("Error: {err}");
+                eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
             }
         },
         // TODO: Remove once implemented
@@ -306,10 +308,10 @@ fn main() -> ExitCode {
 
         Commands::Sync(args) => match sync(args) {
             Ok(()) => {
-                print!("Synced metadata.");
+                println!("Synced metadata.");
             }
             Err(err) => {
-                eprint!("Error: {err}");
+                eprintln!("Error: {err}");
             }
         },
 
