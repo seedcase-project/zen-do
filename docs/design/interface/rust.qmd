@@ -82,7 +82,7 @@ flowchart TD
     decision_draft -->|false| output
 ```
 
-### {{< var wip >}} `get()` {#cli-get}
+### {{< var done >}} `get()` {#cli-get}
 
 The internals of this function are used in several other CLI functions,
 specifically the `Session::new()`. Internally, `Session::new()` uses
