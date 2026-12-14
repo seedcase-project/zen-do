@@ -101,7 +101,7 @@ flowchart TD
     session[("Session::new()")]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
-    output[/"Deposit<br>or nothing"/]
+    output[/"Deposit"/]
 
     metadata_file -->
       read_metadata -->
