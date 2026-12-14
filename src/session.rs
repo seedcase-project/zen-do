@@ -1,5 +1,6 @@
 use crate::deposit::{Deposit, DepositState};
-use crate::metadata::ZendoId;
+use crate::metadata::{Metadata, ZendoId};
+use crate::sync::ZenodoJson;
 use reqwest::header;
 use std::error::Error;
 
@@ -85,6 +86,106 @@ impl Session {
         Ok(session)
     }
 
+    /// Opens the current deposit for editing, or keeps its existing draft.
+    ///
+    /// Stores the editable draft returned by Zenodo in `Session.deposit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded, the edit request fails, or
+    /// Zenodo returns an failed status response or a different deposit ID.
+    pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        if self.is_draft() {
+            return Ok(self);
+        }
+
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
+            .id;
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/edit", self.url))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        let draft: Deposit = serde_json::from_str(&response.text()?)?;
+        if draft.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(draft);
+        Ok(self)
+    }
+
+    /// Updates the metadata, but not the files, of the current draft on Zenodo.
+    ///
+    /// The contents of the TOML file completely overwrite any changes made
+    /// through the Zenodo website/API.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded, the update request fails, or
+    /// Zenodo returns an failed status response or a different deposit ID.
+    pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
+        if !self.is_draft() {
+            return Err("A draft deposit is required to update its metadata.".into());
+        }
+
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
+            .id;
+        let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
+        let response = self
+            .connection
+            .put(format!("{}/{id}", self.url))
+            .headers(self.headers.clone())
+            .body(body.to_string())
+            .send()?
+            .error_for_status()?;
+
+        let updated: Deposit = serde_json::from_str(&response.text()?)?;
+        if updated.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(updated);
+        Ok(self)
+    }
+
+    /// Publishes the current draft and stores the resulting record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded, the publish request fails, or
+    /// Zenodo returns an failed status response or a different deposit ID.
+    pub fn publish_deposit(&mut self) -> Result<(), Box<dyn Error>> {
+        if !self.is_draft() {
+            return Err("A draft deposit is required to publish its changes.".into());
+        }
+
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
+            .id;
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/publish", self.url))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        let published: Deposit = serde_json::from_str(&response.text()?)?;
+        if published.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(published);
+        Ok(())
+    }
+
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
     ///
     /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
@@ -106,7 +207,7 @@ impl Session {
     /// status (e.g., because of a wrong token), if the response can't be
     /// parsed as a vector of deposits, or if more than one deposit matches the
     /// `ZendoId`.
-    fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+    pub fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         // See https://help.zenodo.org/guides/search/ for a guide to searching.
         let Some(zendo_id) = &self.zendo_id else {
             return Ok(self);
@@ -196,11 +297,17 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::deposit::DepositRelatedIdentifier;
+    use crate::deposit::{DepositMetadata, DepositRelatedIdentifier};
     use crate::test_utils::{
-        create_test_deposit, create_test_session, create_test_zendo_id, mock_discard,
+        create_test_deposit, create_test_deposit_metadata, create_test_metadata,
+        create_test_session, create_test_zendo_id, mock_discard,
     };
-    use httpmock::{Method::GET, Mock, MockServer};
+    use httpmock::Method::PUT;
+    use httpmock::{
+        Method::{GET, POST},
+        Mock, MockServer,
+    };
+    use serde_json;
 
     // Session with a specific local deposit, without making an API request.
     fn create_session_no_server(deposit: Option<Deposit>) -> Session {
@@ -224,6 +331,44 @@ mod tests {
                 );
             then.status(200)
                 .body(serde_json::to_string(&deposits).unwrap());
+        })
+    }
+
+    fn mock_edit(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{}/1/actions/edit", Session::API_PATH))
+                .header("authorization", "Bearer test-token")
+                .body("");
+            then.status(error_code.unwrap_or(201)).body(
+                serde_json::to_string(&create_test_deposit(DepositState::InProgress, true))
+                    .unwrap(),
+            );
+        })
+    }
+    fn mock_update(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.method(PUT)
+                .path(format!("{}/1", Session::API_PATH))
+                .header("authorization", "Bearer test-token")
+                .json_body(
+                    serde_json::json!({ "metadata": ZenodoJson::from(&create_test_metadata()) }),
+                );
+            then.status(error_code.unwrap_or(200)).body(
+                serde_json::to_string(&create_test_deposit(DepositState::InProgress, true))
+                    .unwrap(),
+            );
+        })
+    }
+    fn mock_publish(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{}/1/actions/publish", Session::API_PATH))
+                .header("authorization", "Bearer test-token")
+                .body("");
+            then.status(error_code.unwrap_or(202)).body(
+                serde_json::to_string(&create_test_deposit(DepositState::Done, true)).unwrap(),
+            );
         })
     }
 
@@ -400,6 +545,90 @@ mod tests {
         let session =
             create_session_no_server(Some(create_test_deposit(DepositState::Unsubmitted, false)));
         assert!(session.is_draft());
+    }
+
+    #[test]
+    fn as_draft_opens_a_record_for_editing_and_reuses_the_draft() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let edit = mock_edit(&server, None);
+
+        session.as_draft().expect("open the record for editing");
+        session.as_draft().expect("reuse the editable draft");
+
+        edit.assert();
+        assert!(session.is_draft());
+    }
+
+    #[test]
+    fn update_deposit_replaces_metadata_and_sends_the_zendo_id() {
+        let server = MockServer::start();
+        let old_deposit_metadata = DepositMetadata {
+            title: Some("Old Title".into()),
+            description: Some("Old description".into()),
+            ..create_test_deposit_metadata()
+        };
+        let old_deposit = Deposit {
+            metadata: old_deposit_metadata,
+            ..create_test_deposit(DepositState::InProgress, true)
+        };
+        let new_metadata = create_test_metadata();
+        let mut session = create_test_session(&server, Some(old_deposit));
+        let mock_update = mock_update(&server, None);
+
+        session
+            .update_deposit(&new_metadata)
+            .expect("save the draft");
+
+        mock_update.assert();
+        let saved = session.deposit.expect("updated deposit");
+        assert_eq!(saved.metadata.title, Some(new_metadata.title));
+        assert_eq!(saved.metadata.description, Some(new_metadata.description));
+        assert!(saved.has_zendo_id(&new_metadata.zendo_id));
+    }
+
+    #[test]
+    fn publish_deposit_stores_the_published_record() {
+        let server = MockServer::start();
+        let mut session = create_test_session(
+            &server,
+            Some(create_test_deposit(DepositState::Unsubmitted, false)),
+        );
+        let publish = mock_publish(&server, None);
+
+        session.publish_deposit().expect("publish the draft");
+
+        publish.assert();
+        let record = session.deposit.expect("published record");
+        assert_eq!(record.state, DepositState::Done);
+        assert!(record.submitted);
+    }
+
+    #[test]
+    fn publish_deposit_keeps_the_draft_when_the_request_fails() {
+        let server = MockServer::start();
+        let mut session = create_test_session(
+            &server,
+            Some(create_test_deposit(DepositState::InProgress, true)),
+        );
+        let publish = mock_publish(&server, Some(500));
+
+        let error = session.publish_deposit().expect_err("publish should fail");
+
+        publish.assert();
+        assert_eq!(
+            error
+                .downcast_ref::<reqwest::Error>()
+                .and_then(reqwest::Error::status),
+            Some(reqwest::StatusCode::INTERNAL_SERVER_ERROR)
+        );
+        let draft = session
+            .deposit
+            .expect("failed publish should keep the draft");
+        assert_eq!(draft.id, 1);
+        assert_eq!(draft.state, DepositState::InProgress);
+        assert!(draft.submitted);
     }
 
     #[test]
