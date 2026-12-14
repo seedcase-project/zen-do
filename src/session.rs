@@ -155,6 +155,37 @@ impl Session {
         Ok(self)
     }
 
+    /// Publishes the current draft and stores the resulting record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded, the publish request fails, or
+    /// Zenodo returns an failed status response or a different deposit ID.
+    pub fn publish_deposit(&mut self) -> Result<(), Box<dyn Error>> {
+        if !self.is_draft() {
+            return Err("A draft deposit is required to publish its changes.".into());
+        }
+
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
+            .id;
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/publish", self.url))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        let published: Deposit = serde_json::from_str(&response.text()?)?;
+        if published.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(published);
+        Ok(())
+    }
+
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
     ///
     /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
@@ -667,6 +698,64 @@ mod tests {
         assert_eq!(saved.metadata.title, Some(metadata.title));
         assert_eq!(saved.metadata.description, Some(metadata.description));
         assert!(saved.has_zendo_id(&metadata.zendo_id));
+    }
+
+    #[test]
+    fn publish_deposit_stores_the_published_record() {
+        let server = MockServer::start();
+        let publish = server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{PATH}/1/actions/publish"))
+                .header("authorization", "Bearer my_token")
+                .body("");
+            then.status(202).json_body(json!({
+                "id": 1,
+                "state": "done",
+                "submitted": true,
+                "files": [],
+                "links": {},
+                "metadata": {}
+            }));
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(create_deposit(DepositState::Unsubmitted));
+
+        session.publish_deposit().expect("publish the draft");
+
+        publish.assert();
+        let record = session.deposit.expect("published record");
+        assert_eq!(record.state, DepositState::Done);
+        assert!(record.submitted);
+    }
+
+    #[test]
+    fn publish_deposit_keeps_the_draft_when_the_request_fails() {
+        let server = MockServer::start();
+        let publish = server.mock(|when, then| {
+            when.method(POST).path(format!("{PATH}/1/actions/publish"));
+            then.status(500);
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(Deposit {
+            submitted: true,
+            ..create_deposit(DepositState::InProgress)
+        });
+
+        let error = session.publish_deposit().expect_err("publish should fail");
+
+        publish.assert();
+        assert_eq!(
+            error
+                .downcast_ref::<reqwest::Error>()
+                .and_then(reqwest::Error::status),
+            Some(reqwest::StatusCode::INTERNAL_SERVER_ERROR)
+        );
+        let draft = session
+            .deposit
+            .expect("failed publish should keep the draft");
+        assert_eq!(draft.id, 1);
+        assert_eq!(draft.state, DepositState::InProgress);
+        assert!(draft.submitted);
     }
 
     #[test]
