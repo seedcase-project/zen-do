@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use zen_do::deposit::{Deposit, DepositState};
 use zen_do::get_token::get_token;
 use zen_do::metadata::{Metadata, read_metadata, set_version, write_metadata_example};
-use zen_do::session::Session;
+use zen_do::session::{Session, zenodo_host};
 use zen_do::sync::{ZenodoJson, sync_format};
 
 const DISCARDED_DRAFT_CHANGES: &str = "Discarded draft changes. The published record is unchanged.";
@@ -313,11 +313,7 @@ fn update(
 
 fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String {
     deposit.links.html.unwrap_or_else(|| {
-        let host = if sandbox {
-            "sandbox.zenodo.org"
-        } else {
-            "zenodo.org"
-        };
+        let host = zenodo_host(sandbox);
         let page = if draft { "deposit" } else { "records" };
         format!("https://{host}/{page}/{}", deposit.id)
     })
