@@ -65,6 +65,11 @@ sandbox or the main Zenodo website) and identifies a matching deposit using the
 `zendo_id`. If a matching deposit is found, its deposit JSON is printed to the
 terminal screen.
 
+::: callout-note
+The `files` field will always be empty for draft deposits, as Zenodo's search
+does not retrieve this information for drafts.
+:::
+
 For example, to retrieve the deposit associated with the default `.zenodo.toml`
 file, run:
 
