@@ -46,7 +46,7 @@ enum Commands {
     /// use `update`.
     Publish(PublishArgs),
 
-    /// Replace the metadata of a previously published Zenodo record.
+    /// Replace the metadata of a previously published Zenodo deposit.
     ///
     /// Reads `.zenodo.toml` by default. Missing required fields cause an error.
     /// Omitted optional fields are cleared when the draft is published. The
