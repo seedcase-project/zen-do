@@ -153,6 +153,12 @@ accidentally.
 While `is_draft()` is a `bool`, in the `true` case we output an error to
 `stderr` since we don't want to modify a deposit that is in the draft state.
 
+`confirm_publish()` is a helper function that sends a prompt to the user via
+stdout to confirm publishing. It is used outside of `publish()` so it remains a
+pure function (no side effects, i.e. printing to stdout) and to make clean
+testing easier. Instead, it is used within `main()` where the CLI args are
+parsed and processed.
+
 ```{mermaid}
 %%| label: fig-publish-cli
 %%| fig-cap: "The flow of input and output through the `publish()` CLI function."
@@ -168,7 +174,7 @@ flowchart TD
 
     token["get_token()"]
     session[("Session::new()")]
-    confirm_publish["confirm_publish()"]
+    confirm_publish["confirm_publish()<br>outside of `publish()`"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
     session_without_files[("Session {...}<br>Without files")]
@@ -276,6 +282,12 @@ prompting. Otherwise, `confirm_publish()` prompts unless `--yes` is set.
 Declining to publish discards all pending draft changes and leaves the published
 record unchanged.
 
+`confirm_publish()` is a helper function that sends a prompt to the user via
+stdout to confirm publishing. It is used outside of `update()` so it remains a
+pure function (no side effects, i.e. printing to stdout) and to make clean
+testing easier. Instead, it is used within `main()` where the CLI args are
+parsed and processed.
+
 ```{mermaid}
 %%| label: fig-update-cli
 %%| fig-cap: "The flow of input and output through the `update()` CLI function."
@@ -290,7 +302,7 @@ flowchart TD
 
     token["get_token()"]
     session[("Session::new()")]
-    confirm_publish["confirm_publish(yes)"]
+    confirm_publish["confirm_publish()<br>outside of `publish()`"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
     is_draft["is_draft()"]
@@ -454,10 +466,16 @@ The signature is:
 pub fn confirm_publish(yes: bool) -> bool
 ```
 
-A simple helper function to print a message confirming whether the Zenodo
-deposit should be published. The value of `yes` comes from the `--yes` CLI
-option and will only be the output if `yes` is given via the `--yes` flag (e.g.
-is `true`).
+A simple helper function to print a message and prompting the user to confirm
+whether the Zenodo deposit should be published. The use of the `yes` value is to
+allow passing the `--yes` CLI option in, e.g. continuous release workflows. When
+`yes` is used, it essentially directly returns a `true` bool. Otherwise, if
+`--yes` is not used, `confirm_publish()` prompts the user for a "yes" or "no"
+response, which will be output those as a `true` (yes) or `false` (no) bool.
+
+Because this function has side effects, e.g. printing to stdout, it is only used
+within `main()` after parsing the CLI args. It passes its output to other
+functions like `update()` and `publish()`.
 
 ### `Deposit {...}` {#lib-deposit}
 
