@@ -104,7 +104,7 @@ impl Session {
     /// status (e.g., because of a wrong token), if the response can't be
     /// parsed as a vector of deposits, or if more than one deposit matches the
     /// `ZendoId`.
-    fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+    pub fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         // See https://help.zenodo.org/guides/search/ for a guide to searching.
         let Some(zendo_id) = &self.zendo_id else {
             return Ok(self);
