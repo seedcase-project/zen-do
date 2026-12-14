@@ -6,6 +6,16 @@ use reqwest::header;
 use std::error::Error;
 use std::path::Path;
 
+/// Hostname of Zenodo or its sandbox.
+#[must_use]
+pub fn zenodo_host(sandbox: bool) -> &'static str {
+    if sandbox {
+        "sandbox.zenodo.org"
+    } else {
+        "zenodo.org"
+    }
+}
+
 /// Zenodo session.
 ///
 /// Holds everything needed to connect to Zenodo, send a request, and keep the
@@ -72,8 +82,8 @@ impl Session {
             header::HeaderValue::from_static("application/json"),
         );
 
-        let host = if sandbox { "sandbox.zenodo" } else { "zenodo" };
-        let url = reqwest::Url::parse(&format!("https://{host}.org{}", Self::API_PATH))?;
+        let host = zenodo_host(sandbox);
+        let url = reqwest::Url::parse(&format!("https://{host}{}", Self::API_PATH))?;
 
         let mut session = Session {
             headers,
