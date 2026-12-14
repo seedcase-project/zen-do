@@ -97,16 +97,20 @@ impl Session {
             return Ok(self);
         }
 
-        let url = self.deposit_url(Some("edit"))?;
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit is loaded.")?
+            .id;
         let response = self
             .connection
-            .post(url)
+            .post(format!("{}/{id}/actions/edit", self.url))
             .headers(self.headers.clone())
             .send()?
             .error_for_status()?;
 
         let draft: Deposit = serde_json::from_str(&response.text()?)?;
-        if self.deposit.as_ref().map(|current| current.id) != Some(draft.id) {
+        if draft.id != id {
             return Err("Zenodo returned an unexpected deposit ID.".into());
         }
         self.deposit = Some(draft);
@@ -126,27 +130,13 @@ impl Session {
             return Err("A draft deposit is required to update its metadata.".into());
         }
 
-        let url = self.deposit_url(None)?;
-        let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
-        self.send_and_store_deposit(self.connection.put(url).body(body.to_string()))
-    }
-
-    fn deposit_url(&self, action: Option<&str>) -> Result<reqwest::Url, Box<dyn Error>> {
         let deposit = self
             .deposit
             .as_ref()
             .ok_or("No Zenodo deposit is loaded.")?;
-        let mut url = self.url.clone();
-        {
-            let mut segments = url
-                .path_segments_mut()
-                .map_err(|()| "Invalid Zenodo depositions URL.")?;
-            segments.pop_if_empty().push(&deposit.id.to_string());
-            if let Some(action) = action {
-                segments.extend(["actions", action]);
-            }
-        }
-        Ok(url)
+        let url = format!("{}/{}", self.url, deposit.id);
+        let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
+        self.send_and_store_deposit(self.connection.put(url).body(body.to_string()))
     }
 
     /// Sends a request and stores its response without switching deposit IDs.
