@@ -316,9 +316,8 @@ mod tests {
         create_test_deposit, create_test_deposit_metadata, create_test_metadata,
         create_test_session, create_test_zendo_id, mock_discard,
     };
-    use httpmock::Method::PUT;
     use httpmock::{
-        Method::{GET, POST},
+        Method::{GET, POST, PUT},
         Mock, MockServer,
     };
     use serde_json;
