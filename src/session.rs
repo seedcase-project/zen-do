@@ -1,5 +1,6 @@
 use crate::deposit::{Deposit, DepositState};
-use crate::metadata::ZendoId;
+use crate::metadata::{Metadata, ZendoId};
+use crate::sync::ZenodoJson;
 use reqwest::header;
 use std::error::Error;
 
@@ -85,6 +86,75 @@ impl Session {
         Ok(session)
     }
 
+    /// Opens the current deposit for editing, or keeps its existing draft.
+    ///
+    /// Stores the editable draft returned by Zenodo in `Session.deposit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded, the edit request fails, or
+    /// Zenodo returns an failed status response or a different deposit ID.
+    pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        if self.is_draft() {
+            return Ok(self);
+        }
+
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
+            .id;
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/edit", self.url))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+
+        let draft: Deposit = serde_json::from_str(&response.text()?)?;
+        if draft.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(draft);
+        Ok(self)
+    }
+
+    /// Updates the metadata, but not the files, of the current draft on Zenodo.
+    ///
+    /// The contents of the TOML file completely overwrite any changes made
+    /// through the Zenodo website/API.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no draft is loaded, the update request fails, or
+    /// Zenodo returns an failed status response or a different deposit ID.
+    pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
+        if !self.is_draft() {
+            return Err("A draft deposit is required to update its metadata.".into());
+        }
+
+        let id = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
+            .id;
+        let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
+        let response = self
+            .connection
+            .put(format!("{}/{id}", self.url))
+            .headers(self.headers.clone())
+            .body(body.to_string())
+            .send()?
+            .error_for_status()?;
+
+        let updated: Deposit = serde_json::from_str(&response.text()?)?;
+        if updated.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(updated);
+        Ok(self)
+    }
+
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
     ///
     /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
@@ -106,7 +176,7 @@ impl Session {
     /// status (e.g., because of a wrong token), if the response can't be
     /// parsed as a vector of deposits, or if more than one deposit matches the
     /// `ZendoId`.
-    fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+    pub fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         // See https://help.zenodo.org/guides/search/ for a guide to searching.
         let Some(zendo_id) = &self.zendo_id else {
             return Ok(self);
@@ -200,9 +270,10 @@ mod tests {
     use super::*;
     use crate::deposit::{DepositLinks, DepositMetadata};
     use httpmock::{
-        Method::{GET, POST},
+        Method::{GET, POST, PUT},
         MockServer,
     };
+    use serde_json::json;
 
     const PATH: &str = "/api/deposit/depositions";
 
@@ -498,6 +569,104 @@ mod tests {
     fn is_draft_true_deposit_unsubmitted() {
         let session = create_session(Some(create_deposit(DepositState::Unsubmitted)));
         assert!(session.is_draft());
+    }
+
+    #[test]
+    fn as_draft_opens_a_record_for_editing_and_reuses_the_draft() {
+        let server = MockServer::start();
+        let edit = server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{PATH}/1/actions/edit"))
+                .header("authorization", "Bearer my_token")
+                .body("");
+            then.status(201).json_body(json!({
+                "id": 1,
+                "state": "inprogress",
+                "submitted": true,
+                "files": [],
+                "links": {},
+                "metadata": {}
+            }));
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(Deposit {
+            submitted: true,
+            ..create_deposit(DepositState::Done)
+        });
+
+        session.as_draft().expect("open the record for editing");
+        session.as_draft().expect("reuse the editable draft");
+
+        edit.assert();
+        assert!(session.is_draft());
+    }
+
+    #[test]
+    fn update_deposit_replaces_metadata_and_sends_the_zendo_id() {
+        let server = MockServer::start();
+        let metadata: Metadata =
+            toml::from_str(crate::metadata::EXAMPLE_METADATA).expect("should be a TOML fixture");
+        let draft = json!({
+            "id": 1,
+            "state": "inprogress",
+            "submitted": true,
+            "files": [],
+            "links": {},
+            "metadata": {
+                "title": "Original title",
+                "description": "Original description",
+                "notes": "Original notes",
+                "version": "1.0"
+            }
+        });
+        let read = server.mock(|when, then| {
+            when.method(GET).path(format!("{PATH}/1"));
+            then.status(200).json_body_obj(&draft);
+        });
+        // Expect only TOML-derived metadata: neither version nor notes is sent.
+        let expected_metadata = json!({
+            "title": "Random",
+            "upload_type": "random",
+            "description": "random",
+            "creators": [{
+                "name": "Tip Top",
+                "affiliation": "University",
+                "orcid": "12345"
+            }],
+            "related_identifiers": [
+                {
+                    "identifier": "random",
+                    "relation": "isIdenticalTo",
+                    "resource_type": "test"
+                },
+                {
+                    "identifier": "urn:zendo:my-org:project:book",
+                    "relation": "isIdenticalTo",
+                    "resource_type": "random",
+                    "scheme": "urn"
+                }
+            ]
+        });
+        let mut updated = draft.clone();
+        updated["metadata"] = expected_metadata.clone();
+        let put = server.mock(|when, then| {
+            when.method(PUT)
+                .path(format!("{PATH}/1"))
+                .header("authorization", "Bearer my_token")
+                .json_body(json!({ "metadata": expected_metadata }));
+            then.status(200).json_body_obj(&updated);
+        });
+        let mut session = mock_session(&server);
+        session.deposit = Some(serde_json::from_value(draft).expect("should be a draft fixture"));
+
+        session.update_deposit(&metadata).expect("save the draft");
+
+        read.assert_calls(0);
+        put.assert();
+        let saved = session.deposit.expect("updated deposit");
+        assert_eq!(saved.metadata.title, Some(metadata.title));
+        assert_eq!(saved.metadata.description, Some(metadata.description));
+        assert!(saved.has_zendo_id(&metadata.zendo_id));
     }
 
     #[test]
