@@ -1,8 +1,10 @@
 use crate::deposit::{Deposit, DepositState};
-use crate::metadata::{Metadata, ZendoId};
+use crate::get_token::get_token;
+use crate::metadata::{Metadata, ZendoId, read_metadata};
 use crate::sync::ZenodoJson;
 use reqwest::header;
 use std::error::Error;
+use std::path::Path;
 
 /// Zenodo session.
 ///
@@ -32,6 +34,8 @@ pub struct Session {
 }
 
 impl Session {
+    pub const API_PATH: &str = "/api/deposit/depositions";
+
     /// Creates a new session for sending requests to Zenodo.
     ///
     /// Sets up the authorisation header, the depositions URL, and a reusable
@@ -69,7 +73,7 @@ impl Session {
         );
 
         let host = if sandbox { "sandbox.zenodo" } else { "zenodo" };
-        let url = reqwest::Url::parse(&format!("https://{host}.org/api/deposit/depositions"))?;
+        let url = reqwest::Url::parse(&format!("https://{host}.org{}", Self::API_PATH))?;
 
         let mut session = Session {
             headers,
@@ -290,6 +294,18 @@ impl Session {
 
         Ok(self)
     }
+}
+
+/// Creates a session.
+///
+/// # Errors
+///
+/// Errors if reading the metadata file or the token fails, or if the session
+/// couldn't be initialised.
+pub fn create_session(metadata_path: &Path, sandbox: bool) -> Result<Session, Box<dyn Error>> {
+    let zendo_id = read_metadata(metadata_path)?.zendo_id;
+    let token = get_token(sandbox)?;
+    Session::new(sandbox, &token, Some(zendo_id.clone()))
 }
 
 #[cfg(test)]
