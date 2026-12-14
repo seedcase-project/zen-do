@@ -314,8 +314,9 @@ mod tests {
     use zen_do::{
         metadata::UploadType,
         sync::{
-        CffAuthor, CffIdentifier, CffIdentifierType, CffWorkType, CitationCff, FormatFileName,
-        JsonCreator, JsonRelatedIdentifier}
+            CffAuthor, CffIdentifier, CffIdentifierType, CffWorkType, CitationCff, FormatFileName,
+            JsonCreator, JsonRelatedIdentifier,
+        },
     };
 
     #[test]

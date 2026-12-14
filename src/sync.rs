@@ -307,7 +307,7 @@ impl From<&Metadata> for CitationCff {
             cff_abstract: metadata.description.clone(),
             message: "If you use this resource, please cite it using these metadata.".into(),
             identifiers,
-            work_type: CffWorkType::from_upload_type(&metadata.upload_type),
+            work_type: CffWorkType::from_upload_type(metadata.upload_type.uploadtype_as_str()),
             version: metadata.version.clone(),
             extra: BTreeMap::new(),
         }

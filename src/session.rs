@@ -624,7 +624,7 @@ mod tests {
         // Expect only TOML-derived metadata: neither version nor notes is sent.
         let expected_metadata = json!({
             "title": "Random",
-            "upload_type": "random",
+            "upload_type": "other",
             "description": "random",
             "creators": [{
                 "name": "Tip Top",
