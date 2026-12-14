@@ -348,42 +348,44 @@ mod tests {
     }
 
     fn mock_edit(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
+        let response_body =
+            serde_json::to_string(&create_test_deposit(DepositState::InProgress, true)).unwrap();
+
         server.mock(|when, then| {
             when.method(POST)
                 .path(format!("{}/1/actions/edit", Session::API_PATH))
                 .header("authorization", "Bearer test-token")
                 .body("");
-            then.status(error_code.unwrap_or(201)).body(
-                serde_json::to_string(&create_test_deposit(DepositState::InProgress, true))
-                    .unwrap(),
-            );
+            then.status(error_code.unwrap_or(201)).body(response_body);
         })
     }
 
     fn mock_update(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
+        let request_body = serde_json::json!({
+            "metadata": ZenodoJson::from(&create_test_metadata())
+        });
+        let response_body =
+            serde_json::to_string(&create_test_deposit(DepositState::InProgress, true)).unwrap();
+
         server.mock(|when, then| {
             when.method(PUT)
                 .path(format!("{}/1", Session::API_PATH))
                 .header("authorization", "Bearer test-token")
-                .json_body(
-                    serde_json::json!({ "metadata": ZenodoJson::from(&create_test_metadata()) }),
-                );
-            then.status(error_code.unwrap_or(200)).body(
-                serde_json::to_string(&create_test_deposit(DepositState::InProgress, true))
-                    .unwrap(),
-            );
+                .json_body(request_body);
+            then.status(error_code.unwrap_or(200)).body(response_body);
         })
     }
 
     fn mock_publish(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
+        let response_body =
+            serde_json::to_string(&create_test_deposit(DepositState::Done, true)).unwrap();
+
         server.mock(|when, then| {
             when.method(POST)
                 .path(format!("{}/1/actions/publish", Session::API_PATH))
                 .header("authorization", "Bearer test-token")
                 .body("");
-            then.status(error_code.unwrap_or(202)).body(
-                serde_json::to_string(&create_test_deposit(DepositState::Done, true)).unwrap(),
-            );
+            then.status(error_code.unwrap_or(202)).body(response_body);
         })
     }
 
