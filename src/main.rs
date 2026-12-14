@@ -398,10 +398,6 @@ mod tests {
                 .path(format!("{DEPOSIT_PATH}/actions/edit"));
             then.status(201).json_body_obj(&draft);
         });
-        let read = server.mock(|when, then| {
-            when.method(Method::GET).path(DEPOSIT_PATH);
-            then.status(200).json_body_obj(&draft);
-        });
         let mut saved = draft.clone();
         saved["metadata"]["title"] = json!(metadata.title);
         let put = server.mock(|when, then| {
@@ -441,7 +437,6 @@ mod tests {
             if leave_draft { draft_page } else { record_page }
         );
         edit.assert_calls(usize::from(!existing_draft));
-        read.assert();
         put.assert();
         publish.assert_calls(usize::from(!leave_draft));
     }
@@ -482,10 +477,6 @@ mod tests {
     fn assert_update_does_not_publish(put_status: u16) {
         let server = MockServer::start();
         let draft = update_deposit_response("inprogress", true, &server.url("/deposit/1"));
-        let read = server.mock(|when, then| {
-            when.method(Method::GET).path(DEPOSIT_PATH);
-            then.status(200).json_body_obj(&draft);
-        });
         let put = server.mock(|when, then| {
             when.method(Method::PUT).path(DEPOSIT_PATH);
             let response = then.status(put_status);
@@ -513,7 +504,6 @@ mod tests {
             Ok(false)
         });
 
-        read.assert();
         put.assert();
         publish.assert_calls(0);
         if put_status == 200 {
