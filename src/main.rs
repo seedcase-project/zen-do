@@ -295,9 +295,14 @@ fn main() -> ExitCode {
         #[allow(unused_variables)]
         Commands::List(args) => todo!("Not started yet"),
 
-        // TODO: Remove once implemented
-        #[allow(unused_variables)]
-        Commands::Get(args) => todo!("Not started yet"),
+        Commands::Get(args) => match get(args) {
+            // If a deposit was found, don't print anything else than the output from `get()`:
+            Ok(()) => {}
+            Err(err) => {
+                eprintln!("Error: {err}");
+                return ExitCode::FAILURE;
+            }
+        },
 
         Commands::Sync(args) => match sync(args) {
             Ok(()) => {
