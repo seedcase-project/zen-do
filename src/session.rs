@@ -359,6 +359,7 @@ mod tests {
             );
         })
     }
+
     fn mock_update(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
         server.mock(|when, then| {
             when.method(PUT)
@@ -373,6 +374,7 @@ mod tests {
             );
         })
     }
+
     fn mock_publish(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
         server.mock(|when, then| {
             when.method(POST)
