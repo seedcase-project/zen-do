@@ -124,35 +124,32 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// Returns an error if no draft is loaded or the update request fails.
+    /// Returns an error if no draft is loaded, the update request fails, or
+    /// Zenodo returns an invalid response or a different deposit ID.
     pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
         if !self.is_draft() {
             return Err("A draft deposit is required to update its metadata.".into());
         }
 
-        let deposit = self
+        let id = self
             .deposit
             .as_ref()
-            .ok_or("No Zenodo deposit is loaded.")?;
-        let url = format!("{}/{}", self.url, deposit.id);
+            .ok_or("No Zenodo deposit is loaded.")?
+            .id;
         let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
-        self.send_and_store_deposit(self.connection.put(url).body(body.to_string()))
-    }
-
-    /// Sends a request and stores its response without switching deposit IDs.
-    fn send_and_store_deposit(
-        &mut self,
-        request: reqwest::blocking::RequestBuilder,
-    ) -> Result<&mut Self, Box<dyn Error>> {
-        let response = request
+        let response = self
+            .connection
+            .put(format!("{}/{id}", self.url))
             .headers(self.headers.clone())
+            .body(body.to_string())
             .send()?
             .error_for_status()?;
-        let deposit: Deposit = serde_json::from_str(&response.text()?)?;
-        if self.deposit.as_ref().map(|current| current.id) != Some(deposit.id) {
+
+        let updated: Deposit = serde_json::from_str(&response.text()?)?;
+        if updated.id != id {
             return Err("Zenodo returned an unexpected deposit ID.".into());
         }
-        self.deposit = Some(deposit);
+        self.deposit = Some(updated);
         Ok(self)
     }
 
