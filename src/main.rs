@@ -522,6 +522,16 @@ mod tests {
     }
 
     #[test]
+    fn update_can_publish_without_prompting() {
+        assert_update_requests(false, false, true);
+    }
+
+    #[test]
+    fn update_leaves_a_draft_when_both_draft_and_yes_are_set() {
+        assert_update_requests(false, true, true);
+    }
+
+    #[test]
     fn get_deposit_page_url_falls_back_when_the_html_link_is_missing() {
         let deposit = || {
             let mut response = update_deposit_response("inprogress", true, "");
