@@ -2,9 +2,10 @@
 
 use clap::{Args, Parser, Subcommand};
 use std::error::Error;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use zen_do::cli::confirm_publish;
 use zen_do::deposit::{Deposit, DepositState};
 use zen_do::get_token::get_token;
 use zen_do::metadata::{Metadata, read_metadata, set_version, write_metadata_example};
@@ -240,15 +241,6 @@ fn discard(args: &DiscardArgs) -> Result<String, Box<dyn Error>> {
         _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
     };
     Ok(message)
-}
-
-fn confirm_publish(prompt: &str) -> io::Result<bool> {
-    eprint!("{prompt} [y/N] ");
-    io::stderr().flush()?;
-    let mut answer = String::new();
-    io::stdin().read_line(&mut answer)?;
-    let answer = answer.trim();
-    Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
 }
 
 fn update(
