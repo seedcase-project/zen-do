@@ -2,16 +2,15 @@
 name: Release to Prefix
 
 on:
-  push:
-    branches:
-      - main
+  release:
+    types:
+      - published
 
 # Limit token permissions for security
 permissions: read-all
 
 jobs:
   update-recipe-version:
-    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       # This is a useful security step to check for unexpected outbound calls from the runner,
@@ -51,7 +50,7 @@ jobs:
 
       - name: Update 'recipe.yaml' version
         env:
-          VERSION: ${{ github.ref_name }}
+          VERSION: ${{ github.event.release.tag_name }}
         run: |
           rattler-build bump-recipe --version ${VERSION}
           git commit recipe.yaml -m "build: update conda recipe version [skip ci]"

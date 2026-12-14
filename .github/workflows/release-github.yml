@@ -1,16 +1,14 @@
 name: GitHub release
 
-on:
-  push:
-    branches:
-      - main
+# Only manually trigger a release, e.g. via `gh workflow run release-github.yml`.
+on: workflow_dispatch
 
 # Limit token permissions for security
 permissions: read-all
 
 jobs:
   github-release:
-    if: "!startsWith(github.event.head_commit.message, 'build: 🔖 update version')"
+    if: "!startsWith(github.event.head_commit.message, 'build: update project version')"
     runs-on: ubuntu-latest
     # To generate releases, this job needs write access to the repository contents.
     permissions:
