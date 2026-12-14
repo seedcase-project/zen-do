@@ -158,7 +158,7 @@ impl Session {
     /// # Errors
     ///
     /// Returns an error if no draft is loaded, the publish request fails, or
-    /// Zenodo returns an invalid response or a different deposit ID.
+    /// Zenodo returns an failed status response or a different deposit ID.
     pub fn publish_deposit(&mut self) -> Result<(), Box<dyn Error>> {
         if !self.is_draft() {
             return Err("A draft deposit is required to publish its changes.".into());
@@ -167,7 +167,7 @@ impl Session {
         let id = self
             .deposit
             .as_ref()
-            .ok_or("No Zenodo deposit is loaded.")?
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?
             .id;
         let response = self
             .connection
