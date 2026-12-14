@@ -5,9 +5,8 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use zen_do::cli::{DiscardArgs, MetadataPathArg, SandboxArg, discard};
-use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
-use zen_do::session::Session;
+use zen_do::session::create_session;
 use zen_do::sync::{CitationCff, ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -175,12 +174,6 @@ fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
         ToFormats::ZenodoJson => sync_format::<ZenodoJson>(&metadata, parent),
         ToFormats::CitationCff => sync_format::<CitationCff>(&metadata, parent),
     }
-}
-
-fn create_session(metadata_path: &Path, sandbox: bool) -> Result<Session, Box<dyn Error>> {
-    let zendo_id = read_metadata(metadata_path)?.zendo_id;
-    let token = get_token(sandbox)?;
-    Session::new(sandbox, &token, Some(zendo_id.clone()))
 }
 
 fn main() -> ExitCode {
