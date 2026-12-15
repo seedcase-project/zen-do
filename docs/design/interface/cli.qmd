@@ -125,13 +125,11 @@ zen-do update [METADATA_PATH] --sandbox --draft --yes
 
 The `update` command updates an existing Zenodo record with metadata from
 `.zenodo.toml`. It doesn't upload files or create a new DOI. Use it to fix a
-typo or add missing metadata without publishing a new version. Similar to how
-the `.zenodo.json` file in the [GitHub release to Zenodo
-integration](https://help.zenodo.org/docs/vcs/) works, if changes are made
-directly on Zenodo but not in `.zenodo.toml` then when `update` is used it will
-overwrite whatever is on Zenodo with the metadata found within `.zenodo.toml`.
-Because `.zenodo.toml` is the source of truth for a Zenodo deposit's metadata,
-it is considered to reflect the content of the deposit.
+typo or add missing metadata without publishing a new version. `.zenodo.toml` is
+the source of truth for a deposit's metadata. If you change metadata directly on Zenodo
+without making the same change in `.zenodo.toml`, the next `update` will overwrite it
+with the metadata in `.zenodo.toml`. This matches how the `.zenodo.json` file works in the [GitHub release to Zenodo
+integration](https://help.zenodo.org/docs/vcs/). 
 
 By default, `zen-do update` reads `.zenodo.toml` from the current directory.
 Pass `METADATA_PATH` to use a different file. The optional argument `--sandbox`
