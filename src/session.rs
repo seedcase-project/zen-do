@@ -264,6 +264,15 @@ impl Session {
         }
     }
 
+    /// Gets the session's Zendo ID as a string.
+    ///
+    /// Returns `"N/A"` if the session has no Zendo ID. Useful for
+    /// messages shown to the user.
+    #[must_use]
+    pub fn zendo_id_as_str(&self) -> &str {
+        self.zendo_id.as_ref().map_or("N/A", ZendoId::as_str)
+    }
+
     /// Discards the deposit draft.
     ///
     /// Sends a POST request to Zenodo to discard the draft. If the request

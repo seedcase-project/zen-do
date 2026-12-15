@@ -49,7 +49,7 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
     else {
         return Ok(format!(
             "No deposit found with zen-do ID {}, nothing to discard.",
-            session.zendo_id.as_ref().map_or("N/A", |id| id.as_str())
+            session.zendo_id_as_str()
         ));
     };
 
@@ -100,7 +100,7 @@ pub fn get(session: Session) -> Result<String, Box<dyn Error>> {
         };
         return Err(format!(
             "Found no deposit on {api} with the zen-do ID '{}'.",
-            session.zendo_id.as_ref().map_or("N/A", |id| id.as_str())
+            session.zendo_id_as_str()
         )
         .into());
     };
