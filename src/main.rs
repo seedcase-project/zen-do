@@ -297,9 +297,13 @@ fn main() -> ExitCode {
 
         Commands::Get(args) => match get(args) {
             // If a deposit was found, don't print anything else than the output from `get()`:
-            Ok(deposit) => {
-                println!("{}", serde_json::to_string_pretty(deposit)?);
-            }
+            Ok(deposit) => match serde_json::to_string_pretty(&deposit) {
+                Ok(json) => println!("{json}"),
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    return ExitCode::FAILURE;
+                }
+            },
             Err(err) => {
                 eprintln!("Error: {err}");
                 return ExitCode::FAILURE;
