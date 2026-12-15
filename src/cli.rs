@@ -1,8 +1,11 @@
+use crate::get_token::get_token;
 use crate::deposit::DepositState;
+use crate::metadata::read_metadata;
 use crate::session::Session;
 use clap::Args;
 use std::error::Error;
 use std::path::PathBuf;
+
 
 #[derive(Args, Debug)]
 pub struct SandboxArg {
@@ -25,6 +28,15 @@ pub struct DiscardArgs {
 
     #[command(flatten)]
     pub sandbox: SandboxArg,
+}
+
+#[derive(Args, Debug)]
+pub struct GetArgs {
+    #[command(flatten)]
+    metadata_path: MetadataPathArg,
+
+    #[command(flatten)]
+    sandbox: SandboxArg,
 }
 
 /// Discards the deposit in the session.
@@ -62,6 +74,51 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
         _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
     };
     Ok(message)
+}
+
+
+/// Get a Zenodo deposit based on its zen-do ID
+///
+/// Uses the `zendo_id` in the TOML metadata file to find the matching deposit
+/// in the user's Zenodo account, and prints it as JSON. Useful for
+/// checking if a deposit already exists before updating or publishing it.
+///
+/// Only prints the fields kept in [`Deposit`](zen_do::deposit::Deposit).
+/// Missing values are printed as `null` and empty lists as `[]`. `files` is
+/// always empty for drafts, because Zenodo's search doesn't include them.
+///
+/// # Arguments
+///
+/// - `args`: The arguments given to the function. See [`GetArgs`].
+///
+/// # Errors
+///
+/// Errors if the TOML metadata file or user's token can't be read, if the
+/// request to Zenodo fails, or if there isn't exactly one matching deposit.
+pub fn get(args: &GetArgs) -> Result<String, Box<dyn Error>> {
+    let zendo_id = read_metadata(&args.metadata_path.metadata_path)?.zendo_id;
+    let sandbox = args.sandbox.sandbox;
+
+    let token = get_token(sandbox)?;
+    // Clone to be able to use zendo_id for error messages.
+    let session = Session::new(sandbox, &token, Some(zendo_id.clone()))?;
+
+    let Some(deposit) = session.deposit else {
+        let api = if sandbox {
+            "Zenodo's sandbox environment"
+        } else {
+            "Zenodo"
+        };
+        return Err(format!(
+            "Found no deposit on {api} with the zen-do ID '{}'.",
+            zendo_id.as_str()
+        )
+        .into());
+    };
+
+    let serialised_deposit = serde_json::to_string_pretty(&deposit)?;
+
+    Ok(serialised_deposit)
 }
 
 #[cfg(test)]

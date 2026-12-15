@@ -4,10 +4,9 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use zen_do::cli::{DiscardArgs, MetadataPathArg, SandboxArg, discard};
-use zen_do::get_token::get_token;
+use zen_do::cli::{DiscardArgs, GetArgs, MetadataPathArg, SandboxArg, discard, get};
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
-use zen_do::session::{Session, create_session};
+use zen_do::session::create_session;
 use zen_do::sync::{CitationCff, ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -90,15 +89,6 @@ struct UpdateArgs {
 }
 
 #[derive(Args, Debug)]
-struct GetArgs {
-    #[command(flatten)]
-    metadata_path: MetadataPathArg,
-
-    #[command(flatten)]
-    sandbox: SandboxArg,
-}
-
-#[derive(Args, Debug)]
 struct PublishArgs {
     #[command(flatten)]
     metadata_path: MetadataPathArg,
@@ -166,49 +156,6 @@ fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Get a Zenodo deposit based on its zen-do ID
-///
-/// Uses the `zendo_id` in the TOML metadata file to find the matching deposit
-/// in the user's Zenodo account, and prints it as JSON. Useful for
-/// checking if a deposit already exists before updating or publishing it.
-///
-/// Only prints the fields kept in [`Deposit`](zen_do::deposit::Deposit).
-/// Missing values are printed as `null` and empty lists as `[]`. `files` is
-/// always empty for drafts, because Zenodo's search doesn't include them.
-///
-/// # Arguments
-///
-/// - `args`: The arguments given to the function. See [`GetArgs`].
-///
-/// # Errors
-///
-/// Errors if the TOML metadata file or user's token can't be read, if the
-/// request to Zenodo fails, or if there isn't exactly one matching deposit.
-fn get(args: &GetArgs) -> Result<String, Box<dyn Error>> {
-    let zendo_id = read_metadata(&args.metadata_path.metadata_path)?.zendo_id;
-    let sandbox = args.sandbox.sandbox;
-
-    let token = get_token(sandbox)?;
-    // Clone to be able to use zendo_id for error messages.
-    let session = Session::new(sandbox, &token, Some(zendo_id.clone()))?;
-
-    let Some(deposit) = session.deposit else {
-        let api = if sandbox {
-            "Zenodo's sandbox environment"
-        } else {
-            "Zenodo"
-        };
-        return Err(format!(
-            "Found no deposit on {api} with the zen-do ID '{}'.",
-            zendo_id.as_str()
-        )
-        .into());
-    };
-
-    let serialised_deposit = serde_json::to_string_pretty(&deposit)?;
-
-    Ok(serialised_deposit)
-}
 
 fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
     let metadata_path = &args.metadata_path.metadata_path;
