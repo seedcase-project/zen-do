@@ -207,7 +207,7 @@ fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
 ///
 /// Errors if the TOML metadata file or user's token can't be read, if the
 /// request to Zenodo fails, or if there isn't exactly one matching deposit.
-fn get(args: &GetArgs) -> Result<(), Box<dyn Error>> {
+fn get(args: &GetArgs) -> Result<Deposit, Box<dyn Error>> {
     let zendo_id = read_metadata(&args.metadata_path.metadata_path)?.zendo_id;
     let sandbox = args.sandbox.sandbox;
 
@@ -228,9 +228,8 @@ fn get(args: &GetArgs) -> Result<(), Box<dyn Error>> {
         .into());
     };
 
-    println!("{}", serde_json::to_string_pretty(deposit)?);
 
-    Ok(())
+    Ok(deposit)
 }
 
 fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
@@ -299,7 +298,9 @@ fn main() -> ExitCode {
 
         Commands::Get(args) => match get(args) {
             // If a deposit was found, don't print anything else than the output from `get()`:
-            Ok(()) => {}
+            Ok(deposit) => {
+                println!("{}", serde_json::to_string_pretty(deposit)?);
+            }
             Err(err) => {
                 eprintln!("Error: {err}");
                 return ExitCode::FAILURE;
