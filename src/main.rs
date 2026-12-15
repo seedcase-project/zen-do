@@ -156,7 +156,6 @@ fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-
 fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
     let metadata_path = &args.metadata_path.metadata_path;
     let metadata = read_metadata(metadata_path)?;
@@ -185,14 +184,18 @@ fn main() -> ExitCode {
         #[allow(unused_variables)]
         Commands::List(args) => todo!("Not started yet"),
 
-        Commands::Get(args) => match get(args) {
-            // If a deposit was found, don't print anything else than the output from `get()`:
-            Ok(serialised_deposit) => println!("{serialised_deposit}"),
-            Err(err) => {
-                eprintln!("Error: {err}");
-                return ExitCode::FAILURE;
+        Commands::Get(args) => {
+            let result = create_session(&args.metadata_path.metadata_path, args.sandbox.sandbox)
+                .and_then(get);
+
+            match result {
+                Ok(serialised_deposit) => println!("{serialised_deposit}"),
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    return ExitCode::FAILURE;
+                }
             }
-        },
+        }
 
         Commands::Sync(args) => match sync(args) {
             Ok(()) => {
