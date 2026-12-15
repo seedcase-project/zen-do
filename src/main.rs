@@ -215,7 +215,7 @@ fn get(args: &GetArgs) -> Result<Deposit, Box<dyn Error>> {
     // Clone to be able to use zendo_id for error messages.
     let session = Session::new(sandbox, &token, Some(zendo_id.clone()))?;
 
-    let Some(deposit) = &session.deposit else {
+    let Some(deposit) = session.deposit else {
         let api = if sandbox {
             "Zenodo's sandbox environment"
         } else {
@@ -227,7 +227,6 @@ fn get(args: &GetArgs) -> Result<Deposit, Box<dyn Error>> {
         )
         .into());
     };
-
 
     Ok(deposit)
 }
