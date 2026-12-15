@@ -4,11 +4,11 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use zen_do::deposit::{Deposit, DepositState};
-use zen_do::get_token::get_token;
 use zen_do::cli::{DiscardArgs, MetadataPathArg, SandboxArg, discard};
+use zen_do::deposit::Deposit;
+use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
-use zen_do::session::create_session;
+use zen_do::session::{Session, create_session};
 use zen_do::sync::{CitationCff, ZenodoJson, sync_format};
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
