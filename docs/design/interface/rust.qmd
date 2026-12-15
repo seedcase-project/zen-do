@@ -288,6 +288,12 @@ pure function (no side effects, i.e. printing to stdout) and to make clean
 testing easier. Instead, it is used within `main()` where the CLI args are
 parsed and processed.
 
+`confirm_publish()` is a helper function that sends a prompt to the user via
+stdout to confirm publishing. It is used outside of `update()` so it remains a
+pure function (no side effects, i.e. printing to stdout) and to make clean
+testing easier. Instead, it is used within `main()` where the CLI args are
+parsed and processed.
+
 ```{mermaid}
 %%| label: fig-update-cli
 %%| fig-cap: "The flow of input and output through the `update()` CLI function."
