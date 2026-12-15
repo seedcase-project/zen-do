@@ -4,7 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use zen_do::deposit::DepositState;
+use zen_do::deposit::{Deposit, DepositState};
 use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
 use zen_do::session::Session;
