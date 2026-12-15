@@ -5,7 +5,6 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use zen_do::cli::{DiscardArgs, MetadataPathArg, SandboxArg, discard};
-use zen_do::deposit::Deposit;
 use zen_do::get_token::get_token;
 use zen_do::metadata::{read_metadata, set_version, write_metadata_example};
 use zen_do::session::{Session, create_session};
@@ -185,7 +184,7 @@ fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
 ///
 /// Errors if the TOML metadata file or user's token can't be read, if the
 /// request to Zenodo fails, or if there isn't exactly one matching deposit.
-fn get(args: &GetArgs) -> Result<Deposit, Box<dyn Error>> {
+fn get(args: &GetArgs) -> Result<String, Box<dyn Error>> {
     let zendo_id = read_metadata(&args.metadata_path.metadata_path)?.zendo_id;
     let sandbox = args.sandbox.sandbox;
 
@@ -206,7 +205,9 @@ fn get(args: &GetArgs) -> Result<Deposit, Box<dyn Error>> {
         .into());
     };
 
-    Ok(deposit)
+    let serialised_deposit = serde_json::to_string_pretty(&deposit)?;
+
+    Ok(serialised_deposit)
 }
 
 fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
@@ -239,13 +240,7 @@ fn main() -> ExitCode {
 
         Commands::Get(args) => match get(args) {
             // If a deposit was found, don't print anything else than the output from `get()`:
-            Ok(deposit) => match serde_json::to_string_pretty(&deposit) {
-                Ok(json) => println!("{json}"),
-                Err(err) => {
-                    eprintln!("Error: {err}");
-                    return ExitCode::FAILURE;
-                }
-            },
+            Ok(serialised_deposit) => println!("{serialised_deposit}"),
             Err(err) => {
                 eprintln!("Error: {err}");
                 return ExitCode::FAILURE;
