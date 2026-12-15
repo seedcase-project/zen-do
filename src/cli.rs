@@ -83,7 +83,7 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
 /// in the user's Zenodo account, and prints it as JSON. Useful for
 /// checking if a deposit already exists before updating or publishing it.
 ///
-/// Only prints the fields kept in [`Deposit`](zen_do::deposit::Deposit).
+/// Only prints the fields kept in [`Deposit`](crate::deposit::Deposit).
 /// Missing values are printed as `null` and empty lists as `[]`. `files` is
 /// always empty for drafts, because Zenodo's search doesn't include them.
 ///
