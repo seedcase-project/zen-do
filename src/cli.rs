@@ -85,7 +85,7 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
 ///
 /// # Arguments
 ///
-/// - `args`: The arguments given to the function. See [`GetArgs`].
+/// - `session`: The [`Session`] with details about connecting to Zenodo.
 ///
 /// # Errors
 ///
