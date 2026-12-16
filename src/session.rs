@@ -122,9 +122,9 @@ impl Session {
 
     /// Creates an unpublished version of the current published record.
     ///
-    /// Zenodo returns the original record from the new-version request. A
-    /// second request fetches its `links.latest_draft`, which replaces
-    /// `Session.deposit` only after it has been fetched and validated.
+    /// Stores the new draft in `Session.deposit`. If Zenodo returns the
+    /// original record instead, fetches the draft via `links.latest_draft`.
+    /// The session keeps the original record until it has a valid new draft.
     ///
     /// # Errors
     ///
@@ -146,27 +146,28 @@ impl Session {
             .headers(self.headers.clone())
             .send()?
             .error_for_status()?;
-        let original: Deposit = serde_json::from_str(&response.text()?)?;
-        if original.id != id {
-            return Err("Zenodo returned an unexpected deposit ID.".into());
-        }
-        let latest_draft = original
-            .links
-            .latest_draft
-            .ok_or("Zenodo did not return a `latest_draft` link for the new version.")?;
-        let draft_url = reqwest::Url::parse(&latest_draft)?;
-        // Only send the Zenodo token to the same API environment.
-        if draft_url.origin() != self.url.origin() {
-            return Err("Zenodo returned a draft URL outside the session's API origin.".into());
-        }
+        let version: Deposit = serde_json::from_str(&response.text()?)?;
+        let draft = if version.id == id {
+            let latest_draft = version
+                .links
+                .latest_draft
+                .ok_or("Zenodo did not return a `latest_draft` link for the new version.")?;
+            let draft_url = reqwest::Url::parse(&latest_draft)?;
+            // Only send the Zenodo token to the same API environment.
+            if draft_url.origin() != self.url.origin() {
+                return Err("Zenodo returned a draft URL outside the session's API origin.".into());
+            }
 
-        let response = self
-            .connection
-            .get(draft_url)
-            .headers(self.headers.clone())
-            .send()?
-            .error_for_status()?;
-        let draft: Deposit = serde_json::from_str(&response.text()?)?;
+            let response = self
+                .connection
+                .get(draft_url)
+                .headers(self.headers.clone())
+                .send()?
+                .error_for_status()?;
+            serde_json::from_str(&response.text()?)?
+        } else {
+            version
+        };
         if draft.id == id
             || draft.submitted
             || !matches!(
@@ -651,7 +652,34 @@ mod tests {
     }
 
     #[test]
-    fn create_new_version_fetches_and_stores_the_new_draft() {
+    fn create_new_version_stores_the_draft_returned_by_the_post() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let mut draft = create_test_deposit(DepositState::Unsubmitted, false);
+        draft.id = 2;
+        let new_version = server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{}/1/actions/newversion", Session::API_PATH))
+                .header("authorization", "Bearer test-token")
+                .body("");
+            then.status(201).json_body_obj(&draft);
+        });
+        let fetch_draft = server.mock(|when, then| {
+            when.method(GET);
+            then.status(500);
+        });
+
+        session.create_new_version().expect("create the new draft");
+
+        new_version.assert();
+        fetch_draft.assert_calls(0);
+        assert!(session.is_draft());
+        assert_eq!(session.deposit.unwrap().id, 2);
+    }
+
+    #[test]
+    fn create_new_version_follows_latest_draft_when_the_post_returns_the_record() {
         let server = MockServer::start();
         let mut session =
             create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
