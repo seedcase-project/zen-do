@@ -1,6 +1,6 @@
 use crate::cli::{DraftArg, MetadataPathArg, SandboxArg, YesArg};
 use crate::deposit::{Deposit, DepositState};
-use crate::metadata::Metadata;
+use crate::metadata::read_metadata;
 use crate::session::{Session, zenodo_host};
 use clap::Args;
 use std::error::Error;
@@ -31,14 +31,19 @@ pub struct UpdateArgs {
 ///
 /// # Errors
 ///
-/// Errors if neither `--draft` nor confirmation is set, if the deposit is
-/// missing, unpublished, or in an error state, or if a Zenodo request fails.
-pub fn update(
-    mut session: Session,
-    args: &UpdateArgs,
-) -> Result<String, Box<dyn Error>> {
+/// Errors if neither `--draft` nor confirmation is set, if the metadata
+/// cannot be read or its Zendo ID does not match the session, if the deposit
+/// is missing, unpublished, or in an error state, or if a Zenodo request fails.
+pub fn update(mut session: Session, args: &UpdateArgs) -> Result<String, Box<dyn Error>> {
     if !args.draft.draft && !args.yes.yes {
         return Err("Confirm publication or use `--draft` to save without publishing.".into());
+    }
+
+    let metadata = read_metadata(&args.metadata_path.metadata_path)?;
+    if session.zendo_id.as_ref() != Some(&metadata.zendo_id) {
+        return Err(
+            "The metadata's Zendo ID does not match the session. Run `zen-do update` again.".into(),
+        );
     }
 
     let deposit = session.deposit.as_ref().ok_or_else(|| {
@@ -53,7 +58,7 @@ pub fn update(
     if matches!(deposit.state, DepositState::Error) {
         return Err("The Zenodo deposit is in an error state and cannot be updated.".into());
     }
-    session.as_draft()?.update_deposit(metadata)?;
+    session.as_draft()?.update_deposit(&metadata)?;
 
     let target = if args.draft.draft { "draft" } else { "record" };
     if !args.draft.draft {
@@ -78,6 +83,7 @@ fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::metadata::{Metadata, ZendoId};
     use crate::sync::ZenodoJson;
     use crate::test_utils::{
         create_test_deposit, create_test_metadata, create_test_session, mock_discard,
@@ -86,16 +92,19 @@ mod tests {
         Method::{POST, PUT},
         MockServer,
     };
+    use std::fs;
 
-    fn update_args(draft: bool, yes: bool) -> UpdateArgs {
-        UpdateArgs {
-            metadata_path: MetadataPathArg {
-                metadata_path: ".zenodo.toml".into(),
-            },
+    fn update_args(metadata: &Metadata, draft: bool, yes: bool) -> (tempfile::TempDir, UpdateArgs) {
+        let dir = tempfile::tempdir().unwrap();
+        let metadata_path = dir.path().join(".zenodo.toml");
+        fs::write(&metadata_path, toml::to_string(metadata).unwrap()).unwrap();
+        let args = UpdateArgs {
+            metadata_path: MetadataPathArg { metadata_path },
             sandbox: SandboxArg { sandbox: true },
             draft: DraftArg { draft },
             yes: YesArg { yes },
-        }
+        };
+        (dir, args)
     }
 
     fn assert_update_requests(existing_draft: bool, leave_draft: bool, yes: bool) {
@@ -136,8 +145,8 @@ mod tests {
         let session =
             create_test_session(&server, Some(if existing_draft { draft } else { record }));
 
-        let message =
-            update(session, &metadata, &update_args(leave_draft, yes)).expect("update the deposit");
+        let (_dir, args) = update_args(&metadata, leave_draft, yes);
+        let message = update(session, &args).expect("update the deposit");
 
         let expected = if leave_draft {
             format!("Updated draft: {draft_page}")
@@ -188,6 +197,24 @@ mod tests {
     }
 
     #[test]
+    fn update_does_not_write_when_the_metadata_zendo_id_has_changed() {
+        let server = MockServer::start();
+        let session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let requests = server.mock(|_, then| {
+            then.status(500);
+        });
+        let mut metadata = create_test_metadata();
+        metadata.zendo_id = ZendoId::try_from("test:another-project:test".to_string()).unwrap();
+        let (_dir, args) = update_args(&metadata, false, true);
+
+        let error = update(session, &args).expect_err("Zendo ID changed");
+
+        requests.assert_calls(0);
+        assert!(error.to_string().contains("does not match the session"));
+    }
+
+    #[test]
     fn update_does_not_publish_when_saving_fails() {
         let server = MockServer::start();
         let deposit_path = format!("{}/1", Session::API_PATH);
@@ -203,8 +230,8 @@ mod tests {
         let draft = create_test_deposit(DepositState::InProgress, true);
         let session = create_test_session(&server, Some(draft));
 
-        let error = update(session, &create_test_metadata(), &update_args(false, true))
-            .expect_err("the draft could not be saved");
+        let (_dir, args) = update_args(&create_test_metadata(), false, true);
+        let error = update(session, &args).expect_err("the draft could not be saved");
 
         put.assert();
         publish.assert_calls(0);
@@ -214,16 +241,14 @@ mod tests {
     #[test]
     fn update_rejects_missing_and_never_published_deposits() {
         let server = MockServer::start();
-        let metadata = create_test_metadata();
-        let args = update_args(false, true);
+        let (_dir, args) = update_args(&create_test_metadata(), false, true);
         let session = create_test_session(&server, None);
-        let missing = update(session, &metadata, &args).expect_err("no record matches");
+        let missing = update(session, &args).expect_err("no record matches");
         assert!(missing.to_string().contains("No Zenodo deposit matches"));
 
         let draft = create_test_deposit(DepositState::Unsubmitted, false);
         let session = create_test_session(&server, Some(draft));
-        let unpublished =
-            update(session, &metadata, &args).expect_err("record must already be published");
+        let unpublished = update(session, &args).expect_err("record must already be published");
         assert_eq!(unpublished.to_string(), UPDATE_REQUIRES_PUBLISHED_RECORD);
     }
 
@@ -244,8 +269,8 @@ mod tests {
         });
         let discard = mock_discard(&server, None);
 
-        let error = update(session, &create_test_metadata(), &update_args(false, false))
-            .expect_err("publication was not confirmed");
+        let (_dir, args) = update_args(&create_test_metadata(), false, false);
+        let error = update(session, &args).expect_err("publication was not confirmed");
 
         put.assert_calls(0);
         publish.assert_calls(0);

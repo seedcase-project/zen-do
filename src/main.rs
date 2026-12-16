@@ -140,7 +140,7 @@ fn main() -> ExitCode {
 
                 let token = get_token(sandbox)?;
                 let session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
-                update(session, &metadata, args)
+                update(session, args)
             });
 
             match result {
