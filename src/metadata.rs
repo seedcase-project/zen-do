@@ -68,6 +68,7 @@ impl TryFrom<String> for ZendoId {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
+#[serde(deny_unknown_fields)]
 pub struct Metadata {
     /// The title of the deposit.
     pub title: String,
@@ -114,6 +115,7 @@ impl ZendoId {
 
 /// The type containing the details of the creator/author of a Zenodo deposit.
 #[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
+#[serde(deny_unknown_fields)]
 pub struct Creator {
     /// The full name of the creator/author.
     #[toml_example(default = "your-name-here")]
@@ -187,6 +189,7 @@ pub enum RelatedIdentifierRelation {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RelatedIdentifierCheck {
     pub identifier: String,
     pub relation: RelatedIdentifierRelation,
@@ -235,7 +238,7 @@ impl TryFrom<RelatedIdentifierCheck> for RelatedIdentifier {
 /// # Errors
 ///
 /// Outputs a `Box` containing an error if the file couldn't be read correctly
-/// or if the TOML couldn't be parsed.
+/// or if the TOML couldn't be parsed, including if it contains unknown fields.
 pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
     // `&Path` is a borrowed immutable reference to a file on the system.
 
@@ -273,6 +276,36 @@ mod tests {
         // Uncomment to debug during testing.
         // println!("{:?}", metadata);
         assert!(metadata.is_ok())
+    }
+
+    fn assert_unknown_field_rejected(input: &str, field: &str) {
+        let err = toml::from_str::<Metadata>(input).expect_err("unknown field should be rejected");
+        assert!(
+            err.message().contains(&format!("unknown field `{field}`")),
+            "Unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn test_rejects_unknown_top_level_field() {
+        let input = format!("versions = \"1.0.0\"\n{EXAMPLE_METADATA}");
+        assert_unknown_field_rejected(&input, "versions");
+    }
+
+    #[test]
+    fn test_rejects_unknown_creator_field() {
+        let input = EXAMPLE_METADATA.replacen(
+            "[[creators]]",
+            "[[creators]]\naffiliations = \"University\"",
+            1,
+        );
+        assert_unknown_field_rejected(&input, "affiliations");
+    }
+
+    #[test]
+    fn test_rejects_unknown_related_identifier_field() {
+        let input = format!("{EXAMPLE_METADATA}\nschemes = \"doi\"");
+        assert_unknown_field_rejected(&input, "schemes");
     }
 
     #[test]
