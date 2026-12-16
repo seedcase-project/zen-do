@@ -10,9 +10,8 @@ use zen_do::cli::set_version::{SetVersionArgs, set_version};
 use zen_do::cli::sync::{SyncArgs, sync};
 use zen_do::cli::update::{UpdateArgs, update};
 use zen_do::cli::{ConfirmPublishArgs, GetArgs, confirm_publish};
-use zen_do::get_token::get_token;
 use zen_do::metadata::read_metadata;
-use zen_do::session::{Session, create_session};
+use zen_do::session::create_session;
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
 /// Common publishing tasks with Zenodo from the terminal.
@@ -137,8 +136,10 @@ fn main() -> ExitCode {
                     return Ok("Update cancelled. No changes were made.".into());
                 }
 
-                let token = get_token(sandbox)?;
-                let session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
+                let session = create_session(&args.metadata_path.metadata_path, sandbox)?;
+                if session.zendo_id.as_ref() != Some(&metadata.zendo_id) {
+                    return Err("The metadata's Zendo ID changed before the deposit lookup. Run `zen-do update` again.".into());
+                }
                 update(session, args)
             });
 
