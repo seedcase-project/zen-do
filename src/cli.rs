@@ -10,10 +10,6 @@ pub mod set_version;
 pub mod sync;
 pub mod update;
 
-/// Message shown after discarding changes to a published record.
-pub const DISCARDED_DRAFT_CHANGES: &str =
-    "Discarded draft changes. The published record is unchanged.";
-
 #[derive(Args, Debug)]
 pub struct DraftArg {
     /// Whether to save the deposit as a draft without publishing it.

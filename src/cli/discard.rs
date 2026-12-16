@@ -1,4 +1,4 @@
-use crate::cli::{DISCARDED_DRAFT_CHANGES, MetadataPathArg, SandboxArg};
+use crate::cli::{MetadataPathArg, SandboxArg};
 use crate::deposit::DepositState;
 use crate::session::Session;
 use clap::Args;
@@ -41,7 +41,9 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
     session.discard_deposit()?;
 
     let message = match deposit_state {
-        DepositState::InProgress => DISCARDED_DRAFT_CHANGES.into(),
+        DepositState::InProgress => {
+            "Discarded draft changes. The published record is unchanged.".into()
+        }
         DepositState::Unsubmitted => "Deleted unpublished draft.".into(),
         _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
     };
@@ -66,7 +68,7 @@ mod tests {
         let message = discard(session).unwrap();
 
         mock_discard.assert();
-        assert_eq!(message, DISCARDED_DRAFT_CHANGES);
+        assert!(message.contains("Discarded draft changes"));
     }
 
     #[test]

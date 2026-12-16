@@ -8,7 +8,7 @@ use zen_do::cli::list::ListArgs;
 use zen_do::cli::publish::PublishArgs;
 use zen_do::cli::set_version::{SetVersionArgs, set_version};
 use zen_do::cli::sync::{SyncArgs, sync};
-use zen_do::cli::update::{UpdateArgs, prepare_update, update};
+use zen_do::cli::update::{UpdateArgs, update};
 use zen_do::cli::{GetArgs, confirm_publish};
 use zen_do::get_token::get_token;
 use zen_do::metadata::read_metadata;
@@ -57,7 +57,8 @@ enum Commands {
     ///
     /// Reads `.zenodo.toml` by default. Missing required fields cause an error.
     /// Omitted optional fields are cleared when the draft is published. The
-    /// files and DOI stay unchanged.
+    /// files and DOI stay unchanged. Asks for confirmation before making
+    /// changes unless `--draft` or `--yes` is set.
     Update(UpdateArgs),
 }
 
@@ -125,13 +126,21 @@ fn main() -> ExitCode {
         Commands::Update(args) => {
             let sandbox = args.sandbox.sandbox;
             let result = read_metadata(&args.metadata_path.metadata_path).and_then(|metadata| {
-                let token = get_token(sandbox)?;
-                let mut session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
-                let prompt = prepare_update(&mut session, &metadata)?;
                 if !args.draft.draft && !args.yes.yes {
+                    let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
+                    let prompt = format!(
+                        "Update and publish metadata for {environment} deposit with Zendo ID '{}'?",
+                        metadata.zendo_id.as_str()
+                    );
                     args.yes.yes = confirm_publish(&prompt)?;
+                    if !args.yes.yes {
+                        return Ok("Update cancelled. No changes were made.".into());
+                    }
                 }
-                update(session, args)
+
+                let token = get_token(sandbox)?;
+                let session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
+                update(session, &metadata, args)
             });
 
             match result {
