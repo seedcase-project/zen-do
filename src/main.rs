@@ -2,13 +2,14 @@
 
 use clap::{Parser, Subcommand};
 use std::process::ExitCode;
+use zen_do::cli::UpdateArgs;
 use zen_do::cli::discard::{DiscardArgs, discard};
+use zen_do::cli::get::{GetArgs, get};
 use zen_do::cli::init::{InitArgs, init};
 use zen_do::cli::list::ListArgs;
 use zen_do::cli::publish::PublishArgs;
 use zen_do::cli::set_version::{SetVersionArgs, set_version};
 use zen_do::cli::sync::{SyncArgs, sync};
-use zen_do::cli::{GetArgs, UpdateArgs};
 use zen_do::session::create_session;
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
