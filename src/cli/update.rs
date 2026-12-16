@@ -55,7 +55,7 @@ pub fn update(mut session: Session, args: &UpdateArgs) -> Result<String, Box<dyn
     if !deposit.submitted {
         return Err(UPDATE_REQUIRES_PUBLISHED_RECORD.into());
     }
-    if matches!(deposit.state, DepositState::Error) {
+    if deposit.state == DepositState::Error {
         return Err("The Zenodo deposit is in an error state and cannot be updated.".into());
     }
     session.as_draft()?.update_deposit(&metadata)?;
