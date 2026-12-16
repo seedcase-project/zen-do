@@ -39,7 +39,7 @@ pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
 mod tests {
     // To import all code from above in this file.
     use super::*;
-    use crate::metadata::read_metadata;
+    use crate::metadata::{UploadType, read_metadata};
     use crate::test_utils::create_test_zenodo_toml;
 
     #[test]
@@ -65,14 +65,15 @@ mod tests {
             .replace("<github-user>", "my-org")
             .replace("<repo-name>", "zen-do")
             .replace("<output-type>", "docs")
-            .replace("relation = \"\"", "relation = \"isIdenticalTo\"");
+            .replace("relation = \"\"", "relation = \"isIdenticalTo\"")
+            .replace("upload_type = \"\"", "upload_type = \"other\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
         let metadata = read_metadata(&metadata_path).unwrap();
 
         assert_eq!(metadata.title, "");
-        assert_eq!(metadata.upload_type, "");
+        assert_eq!(metadata.upload_type, UploadType::Other);
         assert_eq!(metadata.creators.len(), 1);
     }
 
