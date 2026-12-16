@@ -295,6 +295,17 @@ impl Session {
         Ok(self)
     }
 
+    /// Uploads files to a deposit.
+    ///
+    /// Sends one request per file to Zenodo, uploading them sequentially. If a
+    /// request fails, any files uploaded successfully before the failure are
+    /// retained, and no further uploads are attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded, if the deposit has been
+    /// published or has no bucket link, if a file cannot be opened, or if an
+    /// upload request fails.
     pub fn add_files(&mut self, files: Vec<&Path>) -> Result<&mut Self, Box<dyn Error>> {
         let deposit = self
             .deposit
