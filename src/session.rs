@@ -28,8 +28,7 @@ pub struct Session {
     pub zendo_id: Option<ZendoId>,
 
     /// The deposit from Zenodo. `None` if it hasn't been fetched or
-    /// wasn't found. Note that `files` is empty for drafts, because Zenodo's
-    /// search doesn't include them.
+    /// wasn't found. For drafts returned by Zenodo's search, `files` is empty.
     pub deposit: Option<Deposit>,
 }
 
@@ -116,6 +115,66 @@ impl Session {
         let draft: Deposit = serde_json::from_str(&response.text()?)?;
         if draft.id != id {
             return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(draft);
+        Ok(self)
+    }
+
+    /// Creates an unpublished version of the current published record.
+    ///
+    /// Zenodo returns the original record from the new-version request. A
+    /// second request fetches its `links.latest_draft`, which replaces
+    /// `Session.deposit` only after it has been fetched and validated.
+    ///
+    /// # Errors
+    ///
+    /// Errors if no published record is loaded, either request fails, or
+    /// Zenodo returns an unexpected record, draft URL, or draft.
+    pub fn create_new_version(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        let record = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?;
+        if record.state != DepositState::Done || !record.submitted {
+            return Err("A published record is required to create a new version.".into());
+        }
+        let id = record.id;
+
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/newversion", self.url))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let original: Deposit = serde_json::from_str(&response.text()?)?;
+        if original.id != id {
+            return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        let latest_draft = original
+            .links
+            .latest_draft
+            .ok_or("Zenodo did not return a `latest_draft` link for the new version.")?;
+        let draft_url = reqwest::Url::parse(&latest_draft)?;
+        // Only send the Zenodo token to the same API environment.
+        if draft_url.origin() != self.url.origin() {
+            return Err("Zenodo returned a draft URL outside the session's API origin.".into());
+        }
+
+        let response = self
+            .connection
+            .get(draft_url)
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let draft: Deposit = serde_json::from_str(&response.text()?)?;
+        if draft.id == id
+            || draft.submitted
+            || !matches!(
+                draft.state,
+                DepositState::InProgress | DepositState::Unsubmitted
+            )
+        {
+            return Err("Zenodo did not return an unpublished draft for the new version.".into());
         }
         self.deposit = Some(draft);
         Ok(self)
@@ -311,7 +370,7 @@ pub fn create_session(metadata_path: &Path, sandbox: bool) -> Result<Session, Bo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::deposit::{DepositMetadata, DepositRelatedIdentifier};
+    use crate::deposit::{DepositFile, DepositMetadata, DepositRelatedIdentifier};
     use crate::test_utils::{
         create_test_deposit, create_test_deposit_metadata, create_test_metadata,
         create_test_session, create_test_zendo_id, mock_discard,
@@ -357,6 +416,19 @@ mod tests {
                 .header("authorization", "Bearer test-token")
                 .body("");
             then.status(error_code.unwrap_or(201)).body(response_body);
+        })
+    }
+
+    fn mock_new_version(server: &MockServer, latest_draft: Option<String>) -> Mock<'_> {
+        let mut record = create_test_deposit(DepositState::Done, true);
+        record.links.latest_draft = latest_draft;
+
+        server.mock(|when, then| {
+            when.method(POST)
+                .path(format!("{}/1/actions/newversion", Session::API_PATH))
+                .header("authorization", "Bearer test-token")
+                .body("");
+            then.status(201).json_body_obj(&record);
         })
     }
 
@@ -576,6 +648,135 @@ mod tests {
 
         edit.assert();
         assert!(session.is_draft());
+    }
+
+    #[test]
+    fn create_new_version_fetches_and_stores_the_new_draft() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let draft_path = format!("{}/2", Session::API_PATH);
+        let new_version = mock_new_version(&server, Some(server.url(&draft_path)));
+        let mut draft = create_test_deposit(DepositState::Unsubmitted, false);
+        draft.id = 2;
+        draft.files.push(DepositFile {
+            id: "file-id".into(),
+            filename: "report.pdf".into(),
+        });
+        draft.links.bucket = Some(server.url("/api/files/draft-bucket"));
+        let fetch_draft = server.mock(|when, then| {
+            when.method(GET)
+                .path(&draft_path)
+                .header("authorization", "Bearer test-token");
+            then.status(200).json_body_obj(&draft);
+        });
+
+        session.create_new_version().expect("create the new draft");
+
+        new_version.assert();
+        fetch_draft.assert();
+        let saved_draft = session.deposit.expect("session has the new draft");
+        assert_eq!(saved_draft.id, 2);
+        assert_eq!(saved_draft.state, DepositState::Unsubmitted);
+        assert!(!saved_draft.submitted);
+        assert_eq!(saved_draft.files[0].filename, "report.pdf");
+        assert_eq!(saved_draft.links.bucket, draft.links.bucket);
+    }
+
+    #[test]
+    fn create_new_version_requires_a_published_record() {
+        let server = MockServer::start();
+        let new_version = mock_new_version(&server, None);
+        let mut session = create_test_session(&server, None);
+
+        let missing = session
+            .create_new_version()
+            .err()
+            .expect("no deposit is loaded");
+        assert!(missing.to_string().contains("none is found"));
+
+        for (state, submitted) in [
+            (DepositState::InProgress, true),
+            (DepositState::Unsubmitted, false),
+            (DepositState::Error, true),
+        ] {
+            session.deposit = Some(create_test_deposit(state, submitted));
+            let error = session
+                .create_new_version()
+                .err()
+                .expect("deposit is not a published record");
+            assert!(error.to_string().contains("A published record is required"));
+        }
+        new_version.assert_calls(0);
+    }
+
+    #[test]
+    fn create_new_version_requires_a_latest_draft_link() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let new_version = mock_new_version(&server, None);
+
+        let error = session
+            .create_new_version()
+            .err()
+            .expect("no latest draft link was returned");
+
+        new_version.assert();
+        assert!(error.to_string().contains("`latest_draft`"));
+        assert_eq!(session.deposit.unwrap().id, 1);
+    }
+
+    #[test]
+    fn create_new_version_rejects_a_draft_link_on_another_origin() {
+        let server = MockServer::start();
+        let other_server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let draft_path = format!("{}/2", Session::API_PATH);
+        let new_version = mock_new_version(&server, Some(other_server.url(&draft_path)));
+        let fetch_draft = other_server.mock(|when, then| {
+            when.method(GET).path(&draft_path);
+            then.status(200);
+        });
+
+        let error = session
+            .create_new_version()
+            .err()
+            .expect("draft link is outside the API origin");
+
+        new_version.assert();
+        fetch_draft.assert_calls(0);
+        assert!(error.to_string().contains("API origin"));
+        assert_eq!(session.deposit.unwrap().id, 1);
+    }
+
+    #[test]
+    fn create_new_version_keeps_the_record_when_fetching_the_draft_fails() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let draft_path = format!("{}/2", Session::API_PATH);
+        let new_version = mock_new_version(&server, Some(server.url(&draft_path)));
+        let fetch_draft = server.mock(|when, then| {
+            when.method(GET).path(&draft_path);
+            then.status(404);
+        });
+
+        let error = session
+            .create_new_version()
+            .err()
+            .expect("could not fetch new draft");
+
+        new_version.assert();
+        fetch_draft.assert();
+        assert_eq!(
+            error
+                .downcast_ref::<reqwest::Error>()
+                .and_then(reqwest::Error::status),
+            Some(reqwest::StatusCode::NOT_FOUND)
+        );
+        assert_eq!(session.deposit.unwrap().id, 1);
     }
 
     #[test]
