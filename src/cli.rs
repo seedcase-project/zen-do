@@ -1,4 +1,5 @@
 use crate::deposit::Deposit;
+use crate::metadata::ZendoId;
 use crate::session::zenodo_host;
 use clap::Args;
 use std::io::{self, Write};
@@ -49,13 +50,42 @@ pub struct MetadataPathArg {
     pub metadata_path: PathBuf,
 }
 
-/// Prompts the user to confirm publishing.
+/// Inputs for confirming publication before contacting Zenodo.
+pub struct ConfirmPublishArgs<'a> {
+    /// The start of the prompt, e.g. "Publish" or "Update and publish metadata for".
+    pub action: &'a str,
+    pub zendo_id: &'a ZendoId,
+    pub sandbox: bool,
+    pub draft: bool,
+    pub yes: bool,
+}
+
+/// Returns whether publication is authorized, prompting if needed.
+///
+/// `--draft` skips the prompt and returns `false` even if `--yes` is set.
+/// Otherwise `--yes` authorizes publication without prompting.
 ///
 /// # Errors
 ///
 /// Returns an error if flushing stdout or reading the reply fails.
-pub fn confirm_publish(prompt: &str) -> io::Result<bool> {
-    print!("{prompt} [y/N] ");
+pub fn confirm_publish(args: &ConfirmPublishArgs<'_>) -> io::Result<bool> {
+    if args.draft {
+        return Ok(false);
+    }
+    if args.yes {
+        return Ok(true);
+    }
+
+    let environment = if args.sandbox {
+        "Zenodo sandbox"
+    } else {
+        "Zenodo"
+    };
+    print!(
+        "{} {environment} deposit with Zendo ID '{}'? [y/N] ",
+        args.action,
+        args.zendo_id.as_str()
+    );
     io::stdout().flush()?;
     let mut answer = String::new();
     io::stdin().read_line(&mut answer)?;
@@ -75,7 +105,26 @@ fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String 
 mod tests {
     use super::*;
     use crate::deposit::DepositState;
-    use crate::test_utils::create_test_deposit;
+    use crate::test_utils::{create_test_deposit, create_test_zendo_id};
+
+    #[test]
+    fn confirm_publish_skips_prompt_for_draft_and_yes() {
+        let zendo_id = create_test_zendo_id();
+        let mut args = ConfirmPublishArgs {
+            action: "Publish",
+            zendo_id: &zendo_id,
+            sandbox: true,
+            draft: true,
+            yes: false,
+        };
+        assert!(!confirm_publish(&args).unwrap());
+
+        args.yes = true;
+        assert!(!confirm_publish(&args).unwrap());
+
+        args.draft = false;
+        assert!(confirm_publish(&args).unwrap());
+    }
 
     #[test]
     fn get_deposit_page_url_falls_back_when_the_html_link_is_missing() {

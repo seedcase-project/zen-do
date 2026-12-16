@@ -9,7 +9,7 @@ use zen_do::cli::publish::PublishArgs;
 use zen_do::cli::set_version::{SetVersionArgs, set_version};
 use zen_do::cli::sync::{SyncArgs, sync};
 use zen_do::cli::update::{UpdateArgs, update};
-use zen_do::cli::{GetArgs, confirm_publish};
+use zen_do::cli::{ConfirmPublishArgs, GetArgs, confirm_publish};
 use zen_do::get_token::get_token;
 use zen_do::metadata::read_metadata;
 use zen_do::session::{Session, create_session};
@@ -126,16 +126,15 @@ fn main() -> ExitCode {
         Commands::Update(args) => {
             let sandbox = args.sandbox.sandbox;
             let result = read_metadata(&args.metadata_path.metadata_path).and_then(|metadata| {
+                args.yes.yes = confirm_publish(&ConfirmPublishArgs {
+                    action: "Update and publish metadata for",
+                    zendo_id: &metadata.zendo_id,
+                    sandbox,
+                    draft: args.draft.draft,
+                    yes: args.yes.yes,
+                })?;
                 if !args.draft.draft && !args.yes.yes {
-                    let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
-                    let prompt = format!(
-                        "Update and publish metadata for {environment} deposit with Zendo ID '{}'?",
-                        metadata.zendo_id.as_str()
-                    );
-                    args.yes.yes = confirm_publish(&prompt)?;
-                    if !args.yes.yes {
-                        return Ok("Update cancelled. No changes were made.".into());
-                    }
+                    return Ok("Update cancelled. No changes were made.".into());
                 }
 
                 let token = get_token(sandbox)?;
