@@ -65,14 +65,14 @@ pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
     Ok(message)
 }
 
-/// Prompts on stderr and returns whether the user confirms publication.
+/// Prompts the user to confirm publishing.
 ///
 /// # Errors
 ///
-/// Returns an error if flushing stderr or reading the reply fails.
+/// Returns an error if flushing stdout or reading the reply fails.
 pub fn confirm_publish(prompt: &str) -> io::Result<bool> {
-    eprint!("{prompt} [y/N] ");
-    io::stderr().flush()?;
+    print!("{prompt} [y/N] ");
+    io::stdout().flush()?;
     let mut answer = String::new();
     io::stdin().read_line(&mut answer)?;
     let answer = answer.trim();
