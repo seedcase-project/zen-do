@@ -313,23 +313,9 @@ impl Session {
 /// Errors if reading the metadata file or the token fails, or if the session
 /// couldn't be initialised.
 pub fn create_session(metadata_path: &Path, sandbox: bool) -> Result<Session, Box<dyn Error>> {
-    create_session_with_metadata(metadata_path, sandbox).map(|(session, _)| session)
-}
-
-/// Creates a session and returns the metadata used to look up the deposit.
-///
-/// # Errors
-///
-/// Errors if reading the metadata file or the token fails, or if the session
-/// couldn't be initialised.
-pub fn create_session_with_metadata(
-    metadata_path: &Path,
-    sandbox: bool,
-) -> Result<(Session, Metadata), Box<dyn Error>> {
-    let metadata = read_metadata(metadata_path)?;
+    let zendo_id = read_metadata(metadata_path)?.zendo_id;
     let token = get_token(sandbox)?;
-    let session = Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))?;
-    Ok((session, metadata))
+    Session::new(sandbox, &token, Some(zendo_id.clone()))
 }
 
 #[cfg(test)]
