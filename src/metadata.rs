@@ -68,6 +68,7 @@ impl TryFrom<String> for ZendoId {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
+#[serde(deny_unknown_fields)]
 pub struct Metadata {
     /// The title of the deposit.
     pub title: String,
@@ -113,6 +114,7 @@ impl ZendoId {
 
 /// The type containing the details of the creator/author of a Zenodo deposit.
 #[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
+#[serde(deny_unknown_fields)]
 pub struct Creator {
     /// The full name of the creator/author.
     #[toml_example(default = "your-name-here")]
@@ -226,6 +228,7 @@ impl UploadType {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RelatedIdentifierCheck {
     pub identifier: String,
     pub relation: RelatedIdentifierRelation,
@@ -274,7 +277,7 @@ impl TryFrom<RelatedIdentifierCheck> for RelatedIdentifier {
 /// # Errors
 ///
 /// Outputs a `Box` containing an error if the file couldn't be read correctly
-/// or if the TOML couldn't be parsed.
+/// or if the TOML couldn't be parsed, including if it contains unknown fields.
 pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
     // `&Path` is a borrowed immutable reference to a file on the system.
 
@@ -301,33 +304,6 @@ pub fn write_metadata_example(path: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Sets the version in an existing Zenodo TOML metadata file.
-///
-/// Preserves other fields, comments, and formatting. The file doesn't need
-/// to contain complete deposit metadata, it just needs to be a TOML file.
-///
-/// # Arguments
-///
-/// - `version`: The version label to set, without restricting its format.
-/// - `path`: The path to the TOML metadata file.
-///
-/// # Errors
-///
-/// Returns an error if the file cannot be read, parsed as TOML, or written.
-pub fn set_version(version: &str, path: &Path) -> Result<(), Box<dyn Error>> {
-    let contents = fs::read_to_string(path)?;
-    let mut document = contents.parse::<toml_edit::DocumentMut>()?;
-    let mut version_value = toml_edit::Value::from(version);
-
-    if let Some(existing) = document.get("version").and_then(toml_edit::Item::as_value) {
-        *version_value.decor_mut() = existing.decor().clone();
-    }
-
-    document["version"] = toml_edit::Item::Value(version_value);
-    fs::write(path, document.to_string())?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     // To import all code from above in this file.
@@ -339,6 +315,36 @@ mod tests {
         // Uncomment to debug during testing.
         // println!("{:?}", metadata);
         assert!(metadata.is_ok())
+    }
+
+    fn assert_unknown_field_rejected(input: &str, field: &str) {
+        let err = toml::from_str::<Metadata>(input).expect_err("unknown field should be rejected");
+        assert!(
+            err.message().contains(&format!("unknown field `{field}`")),
+            "Unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn test_rejects_unknown_top_level_field() {
+        let input = format!("versions = \"1.0.0\"\n{EXAMPLE_METADATA}");
+        assert_unknown_field_rejected(&input, "versions");
+    }
+
+    #[test]
+    fn test_rejects_unknown_creator_field() {
+        let input = EXAMPLE_METADATA.replacen(
+            "[[creators]]",
+            "[[creators]]\naffiliations = \"University\"",
+            1,
+        );
+        assert_unknown_field_rejected(&input, "affiliations");
+    }
+
+    #[test]
+    fn test_rejects_unknown_related_identifier_field() {
+        let input = format!("{EXAMPLE_METADATA}\nschemes = \"doi\"");
+        assert_unknown_field_rejected(&input, "schemes");
     }
 
     #[test]
@@ -357,46 +363,6 @@ mod tests {
 
         // Compare all because of `PartialEq`.
         assert_eq!(metadata, expected);
-    }
-
-    #[test]
-    fn set_version_preserves_other_fields_and_comments() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let metadata_path = temp_dir.path().join(".zenodo.toml");
-        let original = "# Metadata\nversion = \"old\" # Release label\nlicense = \"mit\"\n";
-        fs::write(&metadata_path, original).unwrap();
-
-        set_version("1.2.3", &metadata_path).unwrap();
-
-        assert_eq!(
-            fs::read_to_string(&metadata_path).unwrap(),
-            "# Metadata\nversion = \"1.2.3\" # Release label\nlicense = \"mit\"\n"
-        );
-    }
-
-    #[test]
-    fn set_version_adds_a_root_field() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let metadata_path = temp_dir.path().join(".zenodo.toml");
-        fs::write(&metadata_path, "[custom]\nversion = \"nested\"\n").unwrap();
-
-        set_version("nightly build", &metadata_path).unwrap();
-
-        let contents = fs::read_to_string(&metadata_path).unwrap();
-        let updated: toml::Value = toml::from_str(&contents).unwrap();
-        assert_eq!(updated["version"].as_str(), Some("nightly build"));
-        assert_eq!(updated["custom"]["version"].as_str(), Some("nested"));
-    }
-
-    #[test]
-    fn set_version_leaves_invalid_toml_untouched() {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let metadata_path = temp_dir.path().join(".zenodo.toml");
-        let original = "title = \"unterminated\n";
-        fs::write(&metadata_path, original).unwrap();
-
-        assert!(set_version("1.2.3", &metadata_path).is_err());
-        assert_eq!(fs::read_to_string(&metadata_path).unwrap(), original);
     }
 
     #[test]
