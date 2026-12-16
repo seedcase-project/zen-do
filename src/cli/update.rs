@@ -35,7 +35,6 @@ pub struct UpdateArgs {
 /// missing, unpublished, or in an error state, or if a Zenodo request fails.
 pub fn update(
     mut session: Session,
-    metadata: &Metadata,
     args: &UpdateArgs,
 ) -> Result<String, Box<dyn Error>> {
     if !args.draft.draft && !args.yes.yes {
@@ -56,11 +55,9 @@ pub fn update(
     }
     session.as_draft()?.update_deposit(metadata)?;
 
-    let target = if args.draft.draft {
-        "draft"
-    } else {
+    let target = if args.draft.draft { "draft" } else { "record" };
+    if !args.draft.draft {
         session.publish_deposit()?;
-        "record"
     };
 
     let deposit = session
