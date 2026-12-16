@@ -1,7 +1,7 @@
-use crate::cli::{DraftArg, MetadataPathArg, SandboxArg, YesArg};
-use crate::deposit::{Deposit, DepositState};
+use crate::cli::{DraftArg, MetadataPathArg, SandboxArg, YesArg, get_deposit_page_url};
+use crate::deposit::DepositState;
 use crate::metadata::read_metadata;
-use crate::session::{Session, zenodo_host};
+use crate::session::Session;
 use clap::Args;
 use std::error::Error;
 
@@ -70,14 +70,6 @@ pub fn update(mut session: Session, args: &UpdateArgs) -> Result<String, Box<dyn
         .ok_or("Zenodo did not return the updated deposit.")?;
     let url = get_deposit_page_url(deposit, args.sandbox.sandbox, args.draft.draft);
     Ok(format!("Updated {target}: {url}"))
-}
-
-fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String {
-    deposit.links.html.unwrap_or_else(|| {
-        let host = zenodo_host(sandbox);
-        let page = if draft { "deposit" } else { "records" };
-        format!("https://{host}/{page}/{}", deposit.id)
-    })
 }
 
 #[cfg(test)]
@@ -178,22 +170,6 @@ mod tests {
     #[test]
     fn update_leaves_a_draft_when_both_draft_and_yes_are_set() {
         assert_update_requests(false, true, true);
-    }
-
-    #[test]
-    fn get_deposit_page_url_falls_back_when_the_html_link_is_missing() {
-        assert_eq!(
-            get_deposit_page_url(create_test_deposit(DepositState::Done, true), false, false),
-            "https://zenodo.org/records/1"
-        );
-        assert_eq!(
-            get_deposit_page_url(
-                create_test_deposit(DepositState::InProgress, true),
-                true,
-                true
-            ),
-            "https://sandbox.zenodo.org/deposit/1"
-        );
     }
 
     #[test]

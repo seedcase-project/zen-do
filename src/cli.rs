@@ -1,3 +1,5 @@
+use crate::deposit::Deposit;
+use crate::session::zenodo_host;
 use clap::Args;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -59,4 +61,35 @@ pub fn confirm_publish(prompt: &str) -> io::Result<bool> {
     io::stdin().read_line(&mut answer)?;
     let answer = answer.trim();
     Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
+}
+
+fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String {
+    deposit.links.html.unwrap_or_else(|| {
+        let host = zenodo_host(sandbox);
+        let page = if draft { "deposit" } else { "records" };
+        format!("https://{host}/{page}/{}", deposit.id)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::deposit::DepositState;
+    use crate::test_utils::create_test_deposit;
+
+    #[test]
+    fn get_deposit_page_url_falls_back_when_the_html_link_is_missing() {
+        assert_eq!(
+            get_deposit_page_url(create_test_deposit(DepositState::Done, true), false, false),
+            "https://zenodo.org/records/1"
+        );
+        assert_eq!(
+            get_deposit_page_url(
+                create_test_deposit(DepositState::InProgress, true),
+                true,
+                true,
+            ),
+            "https://sandbox.zenodo.org/deposit/1"
+        );
+    }
 }
