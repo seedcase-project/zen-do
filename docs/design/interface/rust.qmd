@@ -166,7 +166,7 @@ flowchart TD
 The signature is:
 
 ```rust
-pub fn publish(mut session: Session) -> Result<String, Error>
+pub fn publish(mut session: Session, args: PublishArgs) -> Result<String, Error>
 ```
 
 The meaning of `--draft` compared to `--yes` has a difference and results in
@@ -194,11 +194,12 @@ flowchart TD
     sandbox[/"--sandbox"/]
     metadata_path[/"[metadata-path]"/]
     files[/"--file"/]
+    args[/"PublishArgs {...}<br>from CLI"/]
 
     token["get_token()"]
-    create_session["create_session()"]
+    create_session["create_session()<br>used in 'main()'"]
     session[("Session")]
-    confirm_publish["confirm_publish()"]
+    confirm_publish["confirm_publish()<br>used in 'main()'"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
     session_without_files[("Session {...}<br>Without files")]
@@ -218,12 +219,13 @@ flowchart TD
     decision_has_deposit{"Has a deposit?"}
 
     token -.->|used<br>internally| create_session
-    sandbox & metadata_path -->
-      create_session -->
+    sandbox & metadata_path & draft -->
+      args
+
+    args -->|metadata_path<br>sandbox| create_session -->
       session
 
-    draft -->
-      decision_leave_draft -->|yes| output
+    args -->|draft| decision_leave_draft -->|yes| output
 
     files --> add_files
 
@@ -250,13 +252,12 @@ flowchart TD
     decision_publish -->|yes| publish -->
       output
 
-    metadata_path -->
-      read_metadata -->
+    args -->|metadata_path| read_metadata -->
       metadata
 
     yes -->
       confirm_publish -->
-      decision_publish -->|no| discard_deposit -->
+      args -->|yes| decision_publish -->|no| discard_deposit -->
       output
 ```
 
@@ -302,7 +303,7 @@ flowchart TD
 The signature is:
 
 ```rust
-pub fn update(mut session: Session) -> Result<String, Error>
+pub fn update(mut session: Session, args: UpdateArgs) -> Result<String, Error>
 ```
 
 `update()` requires a previously published record. It saves the metadata to a
@@ -325,11 +326,12 @@ flowchart TD
     yes[/"--yes"/]
     sandbox[/"--sandbox"/]
     metadata_path[/"[metadata-path]"/]
+    args[/"UpdateArgs {...}"/]
 
     token["get_token()"]
-    create_session["create_session()"]
+    create_session["create_session()<br>used in 'main()'"]
     session[("Session")]
-    confirm_publish["confirm_publish()"]
+    confirm_publish["confirm_publish()<br>used in 'main()'"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
     is_draft["is_draft()"]
@@ -344,12 +346,13 @@ flowchart TD
     decision_publish{"Publish?"}
 
     token -.->|used<br>internally| create_session
-    sandbox & metadata_path -->
-      create_session -->
+    sandbox & metadata_path & draft -->
+      args
+
+    args -->|metadata_path<br>sandbox| create_session -->
       session
 
-    metadata_path -->
-      read_metadata -->
+    args -->|metadata_path| read_metadata -->
       metadata
 
     session -->
@@ -363,20 +366,24 @@ flowchart TD
       update_deposit -->
       decision_leave_draft
 
-    draft --> decision_leave_draft
+    args -->|draft| decision_leave_draft
     decision_leave_draft -->|yes| output
-    decision_leave_draft -->|no| confirm_publish
-    yes --> confirm_publish
-    confirm_publish --> decision_publish
-    decision_publish -->|yes| publish --> output
-    decision_publish -->|no| discard_deposit --> output
+    decision_leave_draft -->|no| decision_publish
+    yes -->
+      confirm_publish -->
+      args -->|yes| decision_publish
+
+    decision_publish -->|yes| publish -->
+      output
+    decision_publish -->|no| discard_deposit -->
+      output
 ```
 
 ## Library code
 
 This section describes the non-CLI library interface, which the CLI functions
 use internally use. They are higher-level descriptions, mainly here to provide
-function signatures as well as some reasons for their design (if needed).
+function signatures as well as some reasons for their design (r).
 
 ### `ToFormats` {#lib-toformats}
 
