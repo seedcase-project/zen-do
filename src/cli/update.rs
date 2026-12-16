@@ -63,7 +63,7 @@ pub fn update(mut session: Session, args: &UpdateArgs) -> Result<String, Box<dyn
     let target = if args.draft.draft { "draft" } else { "record" };
     if !args.draft.draft {
         session.publish_deposit()?;
-    };
+    }
 
     let deposit = session
         .deposit
