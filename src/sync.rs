@@ -103,7 +103,7 @@ impl From<&Metadata> for ZenodoJson {
         let zendo_id = JsonRelatedIdentifier {
             identifier: metadata.zendo_id.to_urn(),
             relation: RelatedIdentifierRelation::IsIdenticalTo,
-            resource_type: metadata.upload_type.uploadtype_as_str().to_string(),
+            resource_type: metadata.upload_type.as_str().to_string(),
 
             scheme: Some("urn".into()),
         };
@@ -116,7 +116,7 @@ impl From<&Metadata> for ZenodoJson {
         Self {
             title: metadata.title.clone(),
             version: metadata.version.clone(),
-            upload_type: metadata.upload_type.uploadtype_as_str().to_string(),
+            upload_type: metadata.upload_type.as_str().to_string(),
             description: metadata.description.clone(),
             creators: metadata.creators.iter().map(JsonCreator::from).collect(),
             related_identifiers,
@@ -307,7 +307,7 @@ impl From<&Metadata> for CitationCff {
             cff_abstract: metadata.description.clone(),
             message: "If you use this resource, please cite it using these metadata.".into(),
             identifiers,
-            work_type: CffWorkType::from_upload_type(metadata.upload_type.uploadtype_as_str()),
+            work_type: CffWorkType::from_upload_type(metadata.upload_type.as_str()),
             version: metadata.version.clone(),
             extra: BTreeMap::new(),
         }

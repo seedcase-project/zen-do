@@ -644,7 +644,7 @@ authors:
         let metadata_path = temp_dir.path().join(".zenodo.toml");
         let metadata = r#"
 title = "Test"
-upload_type = "test"
+upload_type = "publication"
 description = "Test description"
 zendo_id = "my-org:project:book"
 version = ""
@@ -684,7 +684,7 @@ resource_type = "test"
         let metadata_path = temp_dir.path().join(".zenodo.toml");
         let metadata = r#"
 title = "Test"
-upload_type = "test"
+upload_type = "publication"
 description = "Test description"
 zendo_id = "my-org:project:book"
 version = ""
@@ -722,7 +722,7 @@ resource_type = "test"
         let metadata = Metadata {
             title: "Test Project".into(),
             version: None,
-            upload_type: UploadType::Other,
+            upload_type: UploadType::Dataset,
             zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
             description: "Testing a thing".into(),
             creators: vec![Creator {
@@ -811,7 +811,7 @@ resource_type = "test"
         assert_eq!(zenodo_json.title, metadata.title);
         assert_eq!(
             zenodo_json.upload_type,
-            metadata.upload_type.uploadtype_as_str()
+            metadata.upload_type.as_str()
         );
         assert_eq!(
             zenodo_json.creators,
@@ -835,7 +835,7 @@ resource_type = "test"
         expected_related_identifiers.push(JsonRelatedIdentifier {
             identifier: metadata.zendo_id.to_urn(),
             relation: RelatedIdentifierRelation::IsIdenticalTo,
-            resource_type: metadata.upload_type.uploadtype_as_str().to_string(),
+            resource_type: metadata.upload_type.as_str().to_string(),
             scheme: Some("urn".into()),
         });
         assert_eq!(

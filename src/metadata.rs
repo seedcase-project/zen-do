@@ -206,7 +206,7 @@ pub enum UploadType {
 
 impl UploadType {
     #[must_use]
-    pub fn uploadtype_as_str(&self) -> &'static str {
+    pub fn as_str(&self) -> &'static str {
         match self {
             Self::Publication => "publication",
             Self::Poster => "poster",
