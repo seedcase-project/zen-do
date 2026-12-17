@@ -342,6 +342,39 @@ impl Session {
 
         Ok(self)
     }
+
+    /// Deletes all files from a deposit.
+    ///
+    /// Sends one request per file to Zenodo, deleting them sequentially. If a
+    /// request fails, any files deleted successfully before the failure stay
+    /// deleted, and no further deletions are attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded, if the deposit has been
+    /// published, or if a delete request fails.
+    pub fn delete_files(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        let deposit = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit found. Use `get_deposit()` first.")?;
+
+        if deposit.submitted {
+            return Err(
+                "Cannot delete files from a published deposit. Create a new version first.".into(),
+            );
+        }
+
+        for file in &deposit.files {
+            self.connection
+                .delete(format!("{}/{}/files/{}", self.url, deposit.id, file.id))
+                .headers(self.headers.clone())
+                .send()?
+                .error_for_status()?;
+        }
+
+        Ok(self)
+    }
 }
 
 /// Creates a session.
