@@ -91,6 +91,7 @@ pub struct ZenodoJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     pub upload_type: String,
+    pub license: String,
     pub description: String,
     pub creators: Vec<JsonCreator>,
     pub related_identifiers: Vec<JsonRelatedIdentifier>,
@@ -118,6 +119,7 @@ impl From<&Metadata> for ZenodoJson {
         Self {
             title: metadata.title.clone(),
             version: metadata.version.clone(),
+            license: metadata.license.as_str().to_string(),
             upload_type: metadata.upload_type.as_str().to_string(),
             description: metadata.description.clone(),
             creators: metadata.creators.iter().map(JsonCreator::from).collect(),

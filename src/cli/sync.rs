@@ -41,7 +41,9 @@ pub fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
 mod tests {
     // To import all code from above in this file.
     use super::*;
-    use crate::metadata::{EXAMPLE_METADATA, Metadata, RelatedIdentifierRelation, UploadType};
+    use crate::metadata::{
+        EXAMPLE_METADATA, Metadata, OpenLicense, RelatedIdentifierRelation, UploadType,
+    };
     use crate::sync::{
         CffAuthor, CffIdentifier, CffIdentifierType, CffWorkType, CitationCff, FormatFileName,
         JsonCreator, JsonRelatedIdentifier,
@@ -324,6 +326,7 @@ authors:
 title = "Test"
 upload_type = "publication"
 description = "Test description"
+license = "mit"
 zendo_id = "my-org:project:book"
 version = ""
 
@@ -363,6 +366,7 @@ resource_type = "test"
         let metadata = r#"
 title = "Test"
 upload_type = "publication"
+license = "cc-by-nc-4.0"
 description = "Test description"
 zendo_id = "my-org:project:book"
 version = ""
@@ -403,6 +407,7 @@ resource_type = "test"
         let zenodo_json = ZenodoJson {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
+            license: OpenLicense::Mit.as_str().to_string(),
             upload_type: UploadType::Poster.as_str().to_string(),
             description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {

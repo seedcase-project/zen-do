@@ -66,7 +66,8 @@ mod tests {
             .replace("<repo-name>", "zen-do")
             .replace("<output-type>", "docs")
             .replace("relation = \"\"", "relation = \"isIdenticalTo\"")
-            .replace("upload_type = \"\"", "upload_type = \"other\"");
+            .replace("upload_type = \"\"", "upload_type = \"other\"")
+            .replace("license = \"\"", "license = \"mit\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?
