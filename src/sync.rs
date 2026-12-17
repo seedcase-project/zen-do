@@ -1,4 +1,6 @@
-use crate::metadata::{Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation};
+use crate::metadata::{
+    Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, UploadType,
+};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, error::Error, fs, path::Path};
 
@@ -103,7 +105,8 @@ impl From<&Metadata> for ZenodoJson {
         let zendo_id = JsonRelatedIdentifier {
             identifier: metadata.zendo_id.to_urn(),
             relation: RelatedIdentifierRelation::IsIdenticalTo,
-            resource_type: metadata.upload_type.clone(),
+            resource_type: metadata.upload_type.as_str().to_string(),
+
             scheme: Some("urn".into()),
         };
         let mut related_identifiers = metadata
@@ -115,7 +118,7 @@ impl From<&Metadata> for ZenodoJson {
         Self {
             title: metadata.title.clone(),
             version: metadata.version.clone(),
-            upload_type: metadata.upload_type.clone(),
+            upload_type: metadata.upload_type.as_str().to_string(),
             description: metadata.description.clone(),
             creators: metadata.creators.iter().map(JsonCreator::from).collect(),
             related_identifiers,
@@ -249,10 +252,10 @@ pub enum CffWorkType {
 }
 
 impl CffWorkType {
-    fn from_upload_type(upload_type: &str) -> Option<Self> {
+    fn from_upload_type(upload_type: &UploadType) -> Option<Self> {
         match upload_type {
-            "software" => Some(Self::Software),
-            "dataset" => Some(Self::Dataset),
+            UploadType::Software => Some(Self::Software),
+            UploadType::Dataset => Some(Self::Dataset),
             _ => None,
         }
     }

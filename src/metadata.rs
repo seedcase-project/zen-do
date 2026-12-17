@@ -9,7 +9,7 @@ use toml_example::TomlExample;
 
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
-upload_type = "random"
+upload_type = "other"
 
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
@@ -77,9 +77,8 @@ pub struct Metadata {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
 
-    // TODO: Create an UploadType enum.
     /// The type of the deposit.
-    pub upload_type: String,
+    pub upload_type: UploadType,
 
     /// This is a required ID for zen-do.
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
@@ -186,6 +185,46 @@ pub enum RelatedIdentifierRelation {
     IsRequiredBy,
     IsObsoletedBy,
     Obsoletes,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum UploadType {
+    #[default]
+    Publication,
+    Poster,
+    Presentation,
+    Dataset,
+    Image,
+    Video,
+    Software,
+    Lesson,
+    Physicalobject,
+    Model,
+    Workflow,
+    Event,
+    Other,
+}
+
+impl UploadType {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Publication => "publication",
+            Self::Poster => "poster",
+            Self::Presentation => "presentation",
+            Self::Dataset => "dataset",
+            Self::Image => "image",
+            Self::Video => "video",
+            Self::Software => "software",
+            Self::Lesson => "lesson",
+            Self::Physicalobject => "physicalobject",
+            Self::Model => "model",
+            Self::Workflow => "workflow",
+            Self::Event => "event",
+            Self::Other => "other",
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -335,7 +374,7 @@ mod tests {
             &metadata_path,
             r#"
         title = ""
-        upload_type = ""
+        upload_type = "poster"
         zendo_id = "my-org:my-project"
         creators = []
         description = ""
