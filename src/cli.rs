@@ -2,6 +2,7 @@ use clap::Args;
 use std::path::PathBuf;
 
 pub mod discard;
+pub mod get;
 pub mod init;
 pub mod list;
 pub mod publish;
@@ -25,15 +26,6 @@ pub struct UpdateArgs {
 
     #[command(flatten)]
     pub draft: DraftArg,
-}
-
-#[derive(Args, Debug)]
-pub struct GetArgs {
-    #[command(flatten)]
-    pub metadata_path: MetadataPathArg,
-
-    #[command(flatten)]
-    pub sandbox: SandboxArg,
 }
 
 #[derive(Args, Debug)]

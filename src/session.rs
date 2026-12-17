@@ -221,7 +221,12 @@ impl Session {
             .connection
             .get(self.url.clone())
             .headers(self.headers.clone())
-            .query(&[("q", &query)])
+            // "size" is the number of matches per page.
+            // The search can match more deposits than the one we want (they're
+            // filtered out below), so we ask for the max of 100 (see
+            // https://developers.zenodo.org/#list). Since the search only
+            // covers the user's own deposits, 100 should cover most cases.
+            .query(&[("q", query.as_str()), ("size", "100")])
             .send()?
             .error_for_status()?;
 
@@ -262,6 +267,15 @@ impl Session {
             }
             None => false,
         }
+    }
+
+    /// Gets the session's Zendo ID as a string.
+    ///
+    /// Returns `"N/A"` if the session has no Zendo ID. Useful for
+    /// messages shown to the user.
+    #[must_use]
+    pub fn zendo_id_as_str(&self) -> &str {
+        self.zendo_id.as_ref().map_or("N/A", ZendoId::as_str)
     }
 
     /// Discards the deposit draft.
