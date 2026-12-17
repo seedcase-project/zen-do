@@ -1,7 +1,8 @@
 use crate::deposit::Deposit;
-use crate::metadata::ZendoId;
+use crate::metadata::read_metadata;
 use crate::session::zenodo_host;
 use clap::Args;
+use std::error::Error;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
@@ -67,24 +68,28 @@ pub struct ConfirmPublishArgs {
 ///
 /// # Errors
 ///
-/// Returns an error if flushing stdout or reading the reply fails.
-pub fn confirm_publish(args: ConfirmPublishArgs) -> io::Result<bool> {
-    if args.draft {
+/// Returns an error if reading the metadata, flushing stdout, or reading the
+/// reply fails.
+pub fn confirm_publish(args: ConfirmPublishArgs) -> Result<bool, Box<dyn Error>> {
+    let ConfirmPublishArgs {
+        action,
+        metadata_path,
+        sandbox,
+        draft,
+        yes,
+    } = args;
+    if draft {
         return Ok(false);
     }
-    if args.yes {
+    if yes {
         return Ok(true);
     }
 
-    let environment = if args.sandbox {
-        "Zenodo sandbox"
-    } else {
-        "Zenodo"
-    };
+    let zendo_id = read_metadata(&metadata_path)?.zendo_id;
+    let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
     print!(
-        "{} {environment} deposit with Zendo ID '{}'? [y/N] ",
-        args.action,
-        args.zendo_id.as_str()
+        "{action} {environment} deposit with Zendo ID '{}'? [y/N] ",
+        zendo_id.as_str()
     );
     io::stdout().flush()?;
     let mut answer = String::new();
@@ -105,25 +110,42 @@ fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String 
 mod tests {
     use super::*;
     use crate::deposit::DepositState;
-    use crate::test_utils::{create_test_deposit, create_test_zendo_id};
+    use crate::test_utils::create_test_deposit;
 
     #[test]
     fn confirm_publish_skips_prompt_for_draft_and_yes() {
-        let zendo_id = create_test_zendo_id();
-        let mut args = ConfirmPublishArgs {
-            action: "Publish",
-            zendo_id: &zendo_id,
-            sandbox: true,
-            draft: true,
-            yes: false,
+        let dir = tempfile::tempdir().unwrap();
+        let metadata_path = dir.path().join(".zenodo.toml");
+        let confirm = |draft, yes| {
+            confirm_publish(ConfirmPublishArgs {
+                action: "Publish".into(),
+                metadata_path: metadata_path.clone(),
+                sandbox: true,
+                draft,
+                yes,
+            })
+            .unwrap()
         };
-        assert!(!confirm_publish(&args).unwrap());
+        assert!(!confirm(true, false));
+        assert!(!confirm(true, true));
+        assert!(confirm(false, true));
+    }
 
-        args.yes = true;
-        assert!(!confirm_publish(&args).unwrap());
+    #[test]
+    fn confirm_publish_rejects_invalid_metadata_before_prompting() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), "title = [").unwrap();
 
-        args.draft = false;
-        assert!(confirm_publish(&args).unwrap());
+        let error = confirm_publish(ConfirmPublishArgs {
+            action: "Publish".into(),
+            metadata_path: file.path().to_path_buf(),
+            sandbox: true,
+            draft: false,
+            yes: false,
+        })
+        .expect_err("invalid metadata should fail before prompting");
+
+        assert!(error.is::<toml::de::Error>());
     }
 
     #[test]

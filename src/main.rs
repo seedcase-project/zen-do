@@ -10,7 +10,6 @@ use zen_do::cli::set_version::{SetVersionArgs, set_version};
 use zen_do::cli::sync::{SyncArgs, sync};
 use zen_do::cli::update::{UpdateArgs, update};
 use zen_do::cli::{ConfirmPublishArgs, GetArgs, confirm_publish};
-use zen_do::metadata::read_metadata;
 use zen_do::session::create_session;
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -124,21 +123,24 @@ fn main() -> ExitCode {
 
         Commands::Update(args) => {
             let sandbox = args.sandbox.sandbox;
-            let result = read_metadata(&args.metadata_path.metadata_path).and_then(|metadata| {
-                args.yes.yes = confirm_publish(&ConfirmPublishArgs {
-                    action: "Update and publish metadata for".into(),
-                    zendo_id: &metadata.zendo_id,
-                    sandbox,
-                    draft: args.draft.draft,
-                    yes: args.yes.yes,
-                })?;
-                if !args.draft.draft && !args.yes.yes {
-                    return Ok("Update cancelled. No changes were made.".into());
-                }
-
-                let session = create_session(&args.metadata_path.metadata_path, sandbox)?;
-                update(session, args)
+            let confirmation = confirm_publish(ConfirmPublishArgs {
+                action: "Update and publish metadata for".into(),
+                metadata_path: args.metadata_path.metadata_path.clone(),
+                sandbox,
+                draft: args.draft.draft,
+                yes: args.yes.yes,
             });
+            let result = match confirmation {
+                Ok(false) if !args.draft.draft => {
+                    Ok("Update cancelled. No changes were made.".into())
+                }
+                Ok(yes) => {
+                    args.yes.yes = yes;
+                    create_session(&args.metadata_path.metadata_path, sandbox)
+                        .and_then(|session| update(session, args))
+                }
+                Err(err) => Err(err),
+            };
 
             match result {
                 Ok(message) => println!("{message}"),
