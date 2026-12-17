@@ -332,6 +332,54 @@ impl Session {
 
         Ok(self)
     }
+
+    /// Uploads files to a deposit.
+    ///
+    /// Sends one request per file to Zenodo, uploading them sequentially. If a
+    /// request fails, any files uploaded successfully before the failure are
+    /// retained, and no further uploads are attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded, if the deposit has been
+    /// published or has no bucket link, if a file cannot be opened, or if an
+    /// upload request fails.
+    pub fn add_files(&mut self, files: Vec<&Path>) -> Result<&mut Self, Box<dyn Error>> {
+        let deposit = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit found. Use `get_deposit()` first.")?;
+
+        if deposit.submitted {
+            return Err(
+                "Cannot upload files to a published deposit. Create a new version first.".into(),
+            );
+        }
+
+        let bucket = deposit
+            .links
+            .bucket
+            .as_ref()
+            .ok_or("Cannot upload files because the deposit has no bucket link.")?;
+
+        for file_path in files {
+            let file_name = file_path
+                .file_name()
+                .ok_or("Could not determine file name.")?
+                // Convert to UTF-8 string
+                .to_string_lossy();
+            let file = std::fs::File::open(file_path)?;
+
+            self.connection
+                .put(format!("{bucket}/{file_name}"))
+                .headers(self.headers.clone())
+                .body(file)
+                .send()?
+                .error_for_status()?;
+        }
+
+        Ok(self)
+    }
 }
 
 /// Creates a session.
@@ -348,8 +396,10 @@ pub fn create_session(metadata_path: &Path, sandbox: bool) -> Result<Session, Bo
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
-    use crate::deposit::{DepositFile, DepositMetadata, DepositRelatedIdentifier};
+    use crate::deposit::{DepositFile, DepositLinks, DepositMetadata, DepositRelatedIdentifier};
     use crate::test_utils::{
         create_test_deposit, create_test_deposit_metadata, create_test_metadata,
         create_test_session, create_test_zendo_id, mock_discard,
@@ -435,6 +485,137 @@ mod tests {
                 .body("");
             then.status(error_code.unwrap_or(202)).body(response_body);
         })
+    }
+
+    const TEST_BUCKET_URL: &str = "/api/files/68fe9087-7799-8734-a8a1-4f9b82baa3b0";
+
+    fn mock_upload_file(
+        server: &MockServer,
+        file_name: String,
+        file_contents: String,
+        error_code: Option<u16>,
+    ) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.method(PUT)
+                .path(format!("{TEST_BUCKET_URL}/{file_name}"))
+                .header("authorization", "Bearer test-token")
+                .body(file_contents);
+            then.status(error_code.unwrap_or(201));
+        })
+    }
+
+    fn mock_any(server: &MockServer) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.any_request();
+            then.status(500);
+        })
+    }
+
+    fn create_test_session_for_file_upload(server: &MockServer) -> Session {
+        let deposit = Deposit {
+            links: DepositLinks {
+                bucket: Some(server.url(TEST_BUCKET_URL)),
+                latest_draft: None,
+            },
+            ..create_test_deposit(DepositState::Unsubmitted, false)
+        };
+
+        create_test_session(server, Some(deposit))
+    }
+
+    fn create_test_file(dir: &Path, name: &str, contents: &str) -> std::path::PathBuf {
+        let path = dir.join(name);
+        fs::write(&path, contents).unwrap();
+        path
+    }
+
+    #[test]
+    fn add_files_succeeds() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file_1 = create_test_file(temp_dir.path(), "file_1.txt", "file 1 contents");
+        let file_2 = create_test_file(temp_dir.path(), "file_2.csv", "file,2,contents");
+
+        let server = MockServer::start();
+        let mut session = create_test_session_for_file_upload(&server);
+        let mock_1 = mock_upload_file(&server, "file_1.txt".into(), "file 1 contents".into(), None);
+        let mock_2 = mock_upload_file(&server, "file_2.csv".into(), "file,2,contents".into(), None);
+
+        session
+            .add_files(vec![&file_1, &file_2])
+            .expect("file upload should succeed");
+
+        mock_1.assert();
+        mock_2.assert();
+    }
+
+    #[test]
+    fn add_files_fails_if_one_file_fails() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let file_1 = create_test_file(temp_dir.path(), "file_1.txt", "file 1 contents");
+        let file_2 = create_test_file(temp_dir.path(), "file_2.csv", "file,2,contents");
+
+        let server = MockServer::start();
+        let mut session = create_test_session_for_file_upload(&server);
+        let mock_1 = mock_upload_file(&server, "file_1.txt".into(), "file 1 contents".into(), None);
+        let mock_2 = mock_upload_file(
+            &server,
+            "file_2.csv".into(),
+            "file,2,contents".into(),
+            Some(404),
+        );
+
+        assert!(session.add_files(vec![&file_1, &file_2]).is_err());
+        mock_1.assert();
+        mock_2.assert();
+    }
+
+    #[test]
+    fn add_files_fails_without_deposit() {
+        let server = MockServer::start();
+        let mut session = create_test_session(&server, None);
+        let mock = mock_any(&server);
+
+        assert!(session.add_files(vec![Path::new("test_file.txt")]).is_err());
+        mock.assert_calls(0);
+    }
+
+    #[test]
+    fn add_files_fails_if_deposit_submitted() {
+        let server = MockServer::start();
+        let mut session = create_test_session_for_file_upload(&server);
+        let deposit = session.deposit.as_mut().unwrap();
+        deposit.state = DepositState::InProgress;
+        deposit.submitted = true;
+        let mock = mock_any(&server);
+
+        assert!(session.add_files(vec![Path::new("test_file.txt")]).is_err());
+        mock.assert_calls(0);
+    }
+
+    #[test]
+    fn add_files_fails_if_deposit_has_no_bucket_link() {
+        let server = MockServer::start();
+        let mut session = create_test_session(
+            &server,
+            Some(create_test_deposit(DepositState::Unsubmitted, false)),
+        );
+        let mock = mock_any(&server);
+
+        assert!(session.add_files(vec![Path::new("test_file.txt")]).is_err());
+        mock.assert_calls(0);
+    }
+
+    #[test]
+    fn add_files_fails_if_file_missing() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let missing_file = temp_dir.path().join("missing.txt");
+
+        let server = MockServer::start();
+        let mut session = create_test_session_for_file_upload(&server);
+        let mock = mock_any(&server);
+
+        assert!(session.add_files(vec![&missing_file]).is_err());
+        mock.assert_calls(0);
     }
 
     #[test]
