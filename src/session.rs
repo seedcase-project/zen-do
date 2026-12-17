@@ -120,25 +120,25 @@ impl Session {
         Ok(self)
     }
 
-    /// Creates an unpublished version of the current published record.
+    /// Creates an unpublished version of the current published deposit.
     ///
     /// Stores the new draft in `Session.deposit`. If Zenodo returns the
-    /// original record instead, fetches the draft via `links.latest_draft`.
-    /// The session keeps the original record until it has a valid new draft.
+    /// original deposit instead, fetches the draft via `links.latest_draft`.
+    /// The session keeps the original deposit until it has a new draft.
     ///
     /// # Errors
     ///
-    /// Errors if no published record is loaded, either request fails, or
-    /// Zenodo returns an unexpected record, draft URL, or draft.
+    /// Errors if no published deposit is loaded, either request fails, or
+    /// Zenodo returns an unexpected deposit, draft URL, or draft.
     pub fn create_new_version(&mut self) -> Result<&mut Self, Box<dyn Error>> {
-        let record = self
+        let deposit = self
             .deposit
             .as_ref()
             .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?;
-        if record.state != DepositState::Done || !record.submitted {
-            return Err("A published record is required to create a new version.".into());
+        if deposit.state != DepositState::Done || !deposit.submitted {
+            return Err("A published deposit is required to create a new version.".into());
         }
-        let id = record.id;
+        let id = deposit.id;
 
         let response = self
             .connection
@@ -421,15 +421,15 @@ mod tests {
     }
 
     fn mock_new_version(server: &MockServer, latest_draft: Option<String>) -> Mock<'_> {
-        let mut record = create_test_deposit(DepositState::Done, true);
-        record.links.latest_draft = latest_draft;
+        let mut deposit = create_test_deposit(DepositState::Done, true);
+        deposit.links.latest_draft = latest_draft;
 
         server.mock(|when, then| {
             when.method(POST)
                 .path(format!("{}/1/actions/newversion", Session::API_PATH))
                 .header("authorization", "Bearer test-token")
                 .body("");
-            then.status(201).json_body_obj(&record);
+            then.status(201).json_body_obj(&deposit);
         })
     }
 
@@ -712,7 +712,7 @@ mod tests {
     }
 
     #[test]
-    fn create_new_version_requires_a_published_record() {
+    fn create_new_version_requires_a_published_deposit() {
         let server = MockServer::start();
         let new_version = mock_new_version(&server, None);
         let mut session = create_test_session(&server, None);
@@ -733,7 +733,7 @@ mod tests {
                 .create_new_version()
                 .err()
                 .expect("deposit is not a published record");
-            assert!(error.to_string().contains("A published record is required"));
+            assert!(error.to_string().contains("A published deposit is required"));
         }
         new_version.assert_calls(0);
     }
@@ -780,7 +780,7 @@ mod tests {
     }
 
     #[test]
-    fn create_new_version_keeps_the_record_when_fetching_the_draft_fails() {
+    fn create_new_version_keeps_the_deposit_when_fetching_the_draft_fails() {
         let server = MockServer::start();
         let mut session =
             create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
