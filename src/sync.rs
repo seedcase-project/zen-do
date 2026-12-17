@@ -1,4 +1,4 @@
-use crate::metadata::{Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation};
+use crate::metadata::{Creator, Metadata, RelatedIdentifier, RelatedIdentifierRelation, UploadType};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, error::Error, fs, path::Path};
 
@@ -250,10 +250,10 @@ pub enum CffWorkType {
 }
 
 impl CffWorkType {
-    fn from_upload_type(upload_type: &str) -> Option<Self> {
+    fn from_upload_type(upload_type: &UploadType) -> Option<Self> {
         match upload_type {
-            "software" => Some(Self::Software),
-            "dataset" => Some(Self::Dataset),
+            UploadType::Software => Some(Self::Software),
+            UploadType::Dataset => Some(Self::Dataset),
             _ => None,
         }
     }
@@ -307,7 +307,7 @@ impl From<&Metadata> for CitationCff {
             cff_abstract: metadata.description.clone(),
             message: "If you use this resource, please cite it using these metadata.".into(),
             identifiers,
-            work_type: CffWorkType::from_upload_type(metadata.upload_type.as_str()),
+            work_type: CffWorkType::from_upload_type(&metadata.upload_type),
             version: metadata.version.clone(),
             extra: BTreeMap::new(),
         }
