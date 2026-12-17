@@ -154,10 +154,9 @@ While `is_draft()` is a `bool`, in the `true` case we output an error to
 `stderr` since we don't want to modify a deposit that is in the draft state.
 
 `confirm_publish()` is a helper function that sends a prompt to the user via
-stdout to confirm publishing. It is used outside of `publish()` so it remains a
-pure function (no side effects, i.e. printing to stdout) and to make clean
-testing easier. Instead, it is used within `main()` where the CLI args are
-parsed and processed.
+stdout to confirm publishing. It is used outside of `publish()` so that it
+doesn't require any interactivity and makes testing easier. Instead, it is used
+within `main()` where the CLI args are parsed and processed.
 
 ```{mermaid}
 %%| label: fig-publish-cli
@@ -283,16 +282,9 @@ Declining to publish discards all pending draft changes and leaves the published
 record unchanged.
 
 `confirm_publish()` is a helper function that sends a prompt to the user via
-stdout to confirm publishing. It is used outside of `update()` so it remains a
-pure function (no side effects, i.e. printing to stdout) and to make clean
-testing easier. Instead, it is used within `main()` where the CLI args are
-parsed and processed.
-
-`confirm_publish()` is a helper function that sends a prompt to the user via
-stdout to confirm publishing. It is used outside of `update()` so it remains a
-pure function (no side effects, i.e. printing to stdout) and to make clean
-testing easier. Instead, it is used within `main()` where the CLI args are
-parsed and processed.
+stdout to confirm publishing. It is used outside of `update()` so that it
+doesn't require any interactivity and makes testing easier. Instead, it is used
+within `main()` where the CLI args are parsed and processed.
 
 ```{mermaid}
 %%| label: fig-update-cli
@@ -469,7 +461,7 @@ flowchart TD
 The signature is:
 
 ```rust
-pub fn confirm_publish(yes: bool) -> bool
+pub fn confirm_publish(args: ConfirmPublishArgs) -> io:Result<bool>
 ```
 
 A simple helper function to print a message and prompting the user to confirm
@@ -479,9 +471,13 @@ allow passing the `--yes` CLI option in, e.g. continuous release workflows. When
 `--yes` is not used, `confirm_publish()` prompts the user for a "yes" or "no"
 response, which will be output those as a `true` (yes) or `false` (no) bool.
 
-Because this function has side effects, e.g. printing to stdout, it is only used
-within `main()` after parsing the CLI args. It passes its output to other
-functions like `update()` and `publish()`.
+The `ConfirmPublishArgs` struct contains almost all the args as in the args for
+`update()` and `publish()`, i.e. `draft`, `metadata_path`, `sandbox`. It also
+has some additional fields to customise the prompt message.
+
+Because this function has interactivity, e.g. printing to stdout for prompting,
+it is only used within `main()` after parsing the CLI args. It passes its output
+to other functions like `update()` and `publish()`.
 
 ### `Deposit {...}` {#lib-deposit}
 
