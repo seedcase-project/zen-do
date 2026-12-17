@@ -137,9 +137,6 @@ fn main() -> ExitCode {
                 }
 
                 let session = create_session(&args.metadata_path.metadata_path, sandbox)?;
-                if session.zendo_id.as_ref() != Some(&metadata.zendo_id) {
-                    return Err("The metadata's Zendo ID changed before the deposit lookup. Run `zen-do update` again.".into());
-                }
                 update(session, args)
             });
 
