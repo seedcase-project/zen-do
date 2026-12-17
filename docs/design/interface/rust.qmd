@@ -32,8 +32,9 @@ design diagrams assume that the error will contain the correct message and be
 send to `stderr`. So arrows and boxes are not included for errors to simplify
 the diagrams.
 
-The `init` CLI command isn't shown here as it is a very simple command to create
-a `.zenodo.toml` file with empty `Metadata` fields.
+The `init` and `set-version` CLI commands aren't shown here as they are very
+simple commands. The `init` command makes an empty `.zenodo.toml` and
+`set-version` updates the `version` field in `.zenodo.toml`.
 
 ### {{< var wip >}} `discard()` {#cli-discard}
 
@@ -238,6 +239,12 @@ flowchart TD
 ```
 
 ### {{< var wip >}} `sync()` {#cli-sync}
+
+The signature is:
+
+```rust
+pub fn sync(args: &SyncArgs) -> Result<(), Error>
+```
 
 Because of the wide variety of potential output formats, the internals of this
 function need to be flexible to adding new formats. It makes heavy use of traits
