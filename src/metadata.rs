@@ -263,8 +263,8 @@ impl OpenLicense {
             Self::Mit => "mit",
             Self::Apache2_0 => "apache-2.0",
         }
-      }
     }
+}
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RelatedIdentifierCheck {

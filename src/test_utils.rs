@@ -1,7 +1,7 @@
 use crate::deposit::{
     Deposit, DepositLinks, DepositMetadata, DepositRelatedIdentifier, DepositState,
 };
-use crate::metadata::{Creator, Metadata, UploadType, ZendoId};
+use crate::metadata::{Creator, Metadata, OpenLicense, UploadType, ZendoId};
 use crate::metadata::{RelatedIdentifier, RelatedIdentifierRelation};
 use crate::session::Session;
 use httpmock::{Method, Mock, MockServer};
@@ -25,6 +25,7 @@ pub(crate) fn create_test_metadata() -> Metadata {
         title: "Title".into(),
         version: Some("1.2.0".into()),
         upload_type: UploadType::Poster,
+        license: OpenLicense::Mit,
         zendo_id: create_test_zendo_id(),
         creators: vec![Creator {
             name: "Jane Doe".into(),
@@ -77,6 +78,7 @@ pub(crate) fn create_test_zenodo_toml(temp_dir: &Path) -> (PathBuf, Metadata) {
     let metadata = Metadata {
         title: "Test Project".into(),
         version: None,
+        license: OpenLicense::Mit,
         upload_type: UploadType::Dataset,
         zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
         description: "Testing a thing".into(),
