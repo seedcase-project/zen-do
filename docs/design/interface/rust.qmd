@@ -20,12 +20,10 @@ specific meanings.
 
 ## CLI code
 
-All the CLI functions take one argument: `args`. The type of the `args` depends
-on the function name, but their struct type is always the function name with
-`Args` as the suffix (e.g. `ListArgs`). These structs are created when Rust
-parses the command when it is used on the CLI. The output of these CLI functions
-is typical Rust types (e.g. `Result`), however, when used within `main()` after
-parsing the CLI args, they get converted to pretty printed stdout.
+Almost all of the CLI functions take at least one argument: `session`. This
+allows us to set up fake sessions to create tests against a mock API. The output
+of these CLI functions is a `Result` type with an `Ok()` path of `String` to
+contain the stdout output message.
 
 Many internal functions or methods return a `Result` type. In those cases, the
 design diagrams assume that the error will contain the correct message and be
@@ -36,13 +34,21 @@ The `init` and `set-version` CLI commands aren't shown here as they are very
 simple commands. The `init` command makes an empty `.zenodo.toml` and
 `set-version` updates the `version` field in `.zenodo.toml`.
 
-### {{< var wip >}} `discard()` {#cli-discard}
+### {{< var done >}} `discard()` {#cli-discard}
+
+The signature is:
+
+```rust
+pub fn discard(mut session: Session) -> Result<String, Error>
+```
 
 This relatively simple function, like [`get()`](#cli-get), has an internal
 `discard_deposit()` method that is used in other CLI functions. However, unlike
 `get_deposit()` that requires a bit more steps, the [discard Zenodo
 API](https://developers.zenodo.org/#discard) request used in `discard_deposit()`
-is a (mostly) simple `POST` request to the `discard` endpoint.
+is a (mostly) simple `POST` request to the `discard` endpoint. The
+`create_session()` is used outside of `discard()` to check. The output is a
+`String` that contains the message to send to stdout.
 
 ```{mermaid}
 %%| label: fig-discard-cli
@@ -54,40 +60,47 @@ flowchart TD
     sandbox[/"--sandbox"/]
     metadata_path[/"[metadata_path]"/]
     token["get_token()"]
-    session[("Session::new()")]
-    read_metadata["read_metadata()"]
-    metadata[("Metadata {...}")]
+    create_session["create_session()<br>Used within 'main()'"]
+    session[("Session")]
     is_draft["is_draft()"]
     discard_deposit["discard_deposit()"]
-    output[/"Message<br>or nothing<br>(stdout)"/]
+    output[/"Message<br>(stdout)"/]
 
-    decision_draft{"draft?"}
-    has_deposit{"has deposit?"}
+    decision_draft{"Already a draft?"}
+    decision_has_deposit{"Has a deposit?"}
 
-    metadata_path -->
-      read_metadata -->
-      metadata -->|add ID| session
-
-    session --> discard_deposit
-
-    sandbox & token -->
+    token -.->|used<br>internally| create_session
+    metadata_path & sandbox -->
+      create_session -->
       session -->
-      has_deposit -->|true| is_draft -->
+      decision_has_deposit -->|Some| is_draft -->
       decision_draft
 
-    has_deposit -->|false| output
+    decision_has_deposit -->|None| output
 
-    decision_draft -->|true| discard_deposit -->
+    decision_draft -->|yes| discard_deposit -->
       output
 
-    decision_draft -->|false| output
+    decision_draft -->|no| output
 ```
 
 ### {{< var wip >}} `get()` {#cli-get}
 
+The signature is:
+
+```rust
+pub fn get(session: Session) -> Result<String, Error>
+```
+
+This is a fairly simple function that primarily wraps around `Session::new()` to
+get the deposit from Zenodo. It does a few checks before formatting an output
+`String` message to send to stdout.
+
 The internals of this function are used in several other CLI functions,
 specifically the `Session::new()`. Internally, `Session::new()` uses
 [`get_deposit()`](#lib-get-deposit) to get the deposit if it exists.
+`create_session()` is used externally, in `main()`, not in `get()` to create the
+`Session` given to `get()`.
 
 ```{mermaid}
 %%| label: fig-get-cli
@@ -99,24 +112,30 @@ flowchart TD
     sandbox[/"--sandbox"/]
     metadata_file[/"[metadata-file]"/]
     token["get_token()"]
-    session[("Session::new()")]
-    read_metadata["read_metadata()"]
-    metadata[("Metadata {...}")]
-    output[/"Deposit<br>or nothing"/]
+    create_session["create_session()<br>Used within 'main()'"]
+    session[("Session")]
+    output[/"Message<br>(stdout)"/]
 
-    metadata_file -->
-      read_metadata -->
-      metadata --> |add ID| session
-
-    sandbox & token -->
+    token -.->|used<br>internally| create_session
+    metadata_file & sandbox -->
+      create_session -->
       session -->
       output
 ```
 
 ### {{< var wip >}} `list()` {#cli-list}
 
+The signature is:
+
+```rust
+pub fn list(session: Session) -> Result<String, Error>
+```
+
 This function only has one argument, `--sandbox`. Otherwise, it simply lists all
 deposits (including drafts) on a Zenodo account associated with the given token.
+Like [`get()`](#cli-get), this is mostly a thin wrapper around
+`Session::list_deposits()`, with some code to format a message to stdout or
+errors to stderr.
 
 ```{mermaid}
 %%| label: fig-list-cli
@@ -130,18 +149,26 @@ deposits (including drafts) on a Zenodo account associated with the given token.
 flowchart TD
     sandbox[/"--sandbox"/]
     token["get_token()"]
-    session[("Session::new()")]
+    create_session["create_session()<br>Used within 'main()'"]
+    session[("Session")]
     list["list_deposits()"]
-    output[/"Vec\< Deposit \><br>or nothing"/]
+    output[/"Message<br>(stdout)"/]
 
-    sandbox --> token
-    sandbox & token -->
+    token -.->|used<br>internally| create_session
+    sandbox -->
+      create_session -->
       session -->
       list -->
       output
 ```
 
 ### {{< var wip >}} `publish()` {#cli-publish}
+
+The signature is:
+
+```rust
+pub fn publish(mut session: Session, args: PublishArgs) -> Result<String, Error>
+```
 
 The meaning of `--draft` compared to `--yes` has a difference and results in
 different outcomes. Making a draft with `--draft` means the user wants to view
@@ -151,8 +178,10 @@ ignored if used together with `--draft` (i.e. the draft is prepared without
 prompting for publication). This is mainly to ensure that a command didn't run
 accidentally.
 
-While `is_draft()` is a `bool`, in the `true` case we output an error to
-`stderr` since we don't want to modify a deposit that is in the draft state.
+`create_session()` is used externally to `publish()`, within `main()`, to create
+the `Session` input. While `is_draft()` is a `bool`, in the `true` case we
+output an error to `stderr` since we don't want to modify a deposit that is in
+the draft state.
 
 ```{mermaid}
 %%| label: fig-publish-cli
@@ -166,10 +195,12 @@ flowchart TD
     sandbox[/"--sandbox"/]
     metadata_path[/"[metadata-path]"/]
     files[/"--file"/]
+    args[/"PublishArgs {...}<br>from CLI"/]
 
     token["get_token()"]
-    session[("Session::new()")]
-    confirm_publish["confirm_publish()"]
+    create_session["create_session()<br>used in 'main()'"]
+    session[("Session")]
+    confirm_publish["confirm_publish()<br>used in 'main()'"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
     session_without_files[("Session {...}<br>Without files")]
@@ -181,54 +212,53 @@ flowchart TD
     update_deposit["update_deposit()"]
     publish["publish_deposit()"]
     discard_deposit["discard_deposit()"]
-    output[/"Deposit<br>or nothing"/]
+    output[/"Message<br>(stdout)"/]
 
-    decision_publish{"publish?"}
-    decision_make_draft{"make draft?"}
-    decision_is_draft{"is draft?"}
-    decision_has_deposit{"has deposit?"}
+    decision_publish{"Continue to<br>publish?"}
+    decision_leave_draft{"Leave as draft?"}
+    decision_is_draft{"Already a draft?"}
+    decision_has_deposit{"Has a deposit?"}
 
-    sandbox --> token
-    sandbox & token -->
+    token -.->|used<br>internally| create_session
+    sandbox & metadata_path & draft -->
+      args
+
+    args -->|metadata_path<br>sandbox| create_session -->
       session
 
-    draft -->
-      decision_make_draft -->|true| output
+    args -->|draft| decision_leave_draft -->|yes| output
 
     files --> add_files
 
-    session -->
-      decision_has_deposit -->|Some| is_draft -->
-      decision_is_draft -->|false| create_new_version
-
-    decision_has_deposit -->|None| create_deposit
-    metadata -->
-      create_deposit -->
-      session_without_files
-
-    decision_is_draft --> |true| error[/Error/]
+    decision_is_draft --> |yes| error[/Error/]
 
     create_new_version -->
       delete_files -->
       session_without_files -->
       add_files
 
+    session -->
+      decision_has_deposit -->|Some| is_draft -->
+      decision_is_draft -->|no| create_new_version
+
+    decision_has_deposit -->|None| create_deposit
+    metadata -->
+      create_deposit -->
+      session_without_files
+
     add_files & metadata -->
       update_deposit -->
-      decision_make_draft -->|false| decision_publish
+      decision_leave_draft -->|no| decision_publish
 
-    decision_publish -->|true| publish -->
+    decision_publish -->|yes| publish -->
       output
 
-    metadata_path -->
-      read_metadata -->
+    args -->|metadata_path| read_metadata -->
       metadata
-
-    metadata -->|add ZendoID| session
 
     yes -->
       confirm_publish -->
-      decision_publish -->|false| discard_deposit -->
+      args -->|yes| decision_publish -->|no| discard_deposit -->
       output
 ```
 
@@ -277,11 +307,20 @@ flowchart TD
 
 ### {{< var wip >}} `update()` {#cli-update}
 
+The signature is:
+
+```rust
+pub fn update(mut session: Session, args: UpdateArgs) -> Result<String, Error>
+```
+
 `update()` requires a previously published record. It saves the metadata to a
 draft before asking whether to publish. `--draft` stops after saving without
 prompting. Otherwise, `confirm_publish()` prompts unless `--yes` is set.
 Declining to publish discards all pending draft changes and leaves the published
 record unchanged.
+
+`create_session()` is used outside of `update()` in `main()`, as it passes
+`Session` to it to make it easier to test `update()`.
 
 ```{mermaid}
 %%| label: fig-update-cli
@@ -294,10 +333,12 @@ flowchart TD
     yes[/"--yes"/]
     sandbox[/"--sandbox"/]
     metadata_path[/"[metadata-path]"/]
+    args[/"UpdateArgs {...}"/]
 
     token["get_token()"]
-    session[("Session::new()")]
-    confirm_publish["confirm_publish(yes)"]
+    create_session["create_session()<br>used in 'main()'"]
+    session[("Session")]
+    confirm_publish["confirm_publish()<br>used in 'main()'"]
     read_metadata["read_metadata()"]
     metadata[("Metadata {...}")]
     is_draft["is_draft()"]
@@ -305,41 +346,51 @@ flowchart TD
     update_deposit["update_deposit()"]
     publish["publish_deposit()"]
     discard_deposit["discard_deposit()"]
-    deposit_output[/"Deposit"/]
-    no_deposit_output[/"Nothing"/]
+    output[/"Message<br>(stdout)"/]
 
     decision_is_draft{"Already a draft?"}
     decision_leave_draft{"Leave as draft?"}
     decision_publish{"Publish?"}
 
-    sandbox --> token
-    sandbox & token -->
+    token -.->|used<br>internally| create_session
+    sandbox & metadata_path & draft -->
+      args
+
+    args -->|metadata_path<br>sandbox| create_session -->
       session
 
-    metadata_path -->
-      read_metadata -->
+    args -->|metadata_path| read_metadata -->
       metadata
 
-    metadata -->|add ID| session
+    session -->
+      is_draft -->
+      decision_is_draft
 
-    session --> is_draft --> decision_is_draft
     decision_is_draft -->|yes| update_deposit
     decision_is_draft -->|no| as_draft
-    as_draft & metadata --> update_deposit --> decision_leave_draft
-    draft --> decision_leave_draft
-    decision_leave_draft -->|yes| deposit_output
-    decision_leave_draft -->|no| confirm_publish
-    yes --> confirm_publish
-    confirm_publish --> decision_publish
-    decision_publish -->|yes| publish --> deposit_output
-    decision_publish -->|no| discard_deposit --> no_deposit_output
+
+    as_draft & metadata -->
+      update_deposit -->
+      decision_leave_draft
+
+    args -->|draft| decision_leave_draft
+    decision_leave_draft -->|yes| output
+    decision_leave_draft -->|no| decision_publish
+    yes -->
+      confirm_publish -->
+      args -->|yes| decision_publish
+
+    decision_publish -->|yes| publish -->
+      output
+    decision_publish -->|no| discard_deposit -->
+      output
 ```
 
 ## Library code
 
 This section describes the non-CLI library interface, which the CLI functions
 use internally use. They are higher-level descriptions, mainly here to provide
-function signatures as well as some reasons for their design (if needed).
+function signatures as well as some reasons for their design (r).
 
 ### `ToFormats` {#lib-toformats}
 
@@ -465,6 +516,26 @@ A simple helper function to print a message confirming whether the Zenodo
 deposit should be published. The value of `yes` comes from the `--yes` CLI
 option and will only be the output if `yes` is given via the `--yes` flag (e.g.
 is `true`).
+
+### `create_session()` {#lib-create-session}
+
+The signature is:
+
+```rust
+pub fn create_session(
+    sandbox: bool,
+    metadata_path: Option<&Path>
+) -> Result<Session, Error>
+```
+
+This function is used to split out the `Session` creation from the CLI
+functionalities, to make it easier to create mock sessions and test those CLI
+functions. Internally it uses `get_token()` that takes the `sandbox` arg. It
+also internally reads the metadata and creates a new `Session` with
+`Session::new()`.
+
+Not all functions need to read the metadata file, e.g. [`list()`](#cli-list), so
+`metadata_path` is an `Option`.
 
 ### `Deposit {...}` {#lib-deposit}
 
