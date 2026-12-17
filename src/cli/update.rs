@@ -23,7 +23,7 @@ pub struct UpdateArgs {
     pub yes: YesArg,
 }
 
-/// Replaces the metadata of a previously published record.
+/// Replaces the metadata of a previously published deposit.
 ///
 /// Saves the metadata to a draft. With `--draft` it stops there; otherwise,
 /// `args.yes.yes` must be set by `--yes` or by confirmation before calling

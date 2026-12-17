@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn confirm_publish_rejects_invalid_metadata_before_prompting() {
+    fn confirm_publish_rejects_both_draft_yes_as_false_before_prompting() {
         let file = tempfile::NamedTempFile::new().unwrap();
         std::fs::write(file.path(), "title = [").unwrap();
 
@@ -143,7 +143,7 @@ mod tests {
             draft: false,
             yes: false,
         })
-        .expect_err("invalid metadata should fail before prompting");
+        .expect_err("false draft and yes used, should fail before prompting");
 
         assert!(error.is::<toml::de::Error>());
     }
