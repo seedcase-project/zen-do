@@ -51,10 +51,10 @@ pub struct MetadataPathArg {
 }
 
 /// Inputs for confirming publication before contacting Zenodo.
-pub struct ConfirmPublishArgs<'a> {
+pub struct ConfirmPublishArgs {
     /// The start of the prompt, e.g. "Publish" or "Update and publish metadata for".
-    pub action: &'a str,
-    pub zendo_id: &'a ZendoId,
+    pub action: String,
+    pub metadata_path: PathBuf,
     pub sandbox: bool,
     pub draft: bool,
     pub yes: bool,
@@ -68,7 +68,7 @@ pub struct ConfirmPublishArgs<'a> {
 /// # Errors
 ///
 /// Returns an error if flushing stdout or reading the reply fails.
-pub fn confirm_publish(args: &ConfirmPublishArgs<'_>) -> io::Result<bool> {
+pub fn confirm_publish(args: ConfirmPublishArgs) -> io::Result<bool> {
     if args.draft {
         return Ok(false);
     }

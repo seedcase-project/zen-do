@@ -126,7 +126,7 @@ fn main() -> ExitCode {
             let sandbox = args.sandbox.sandbox;
             let result = read_metadata(&args.metadata_path.metadata_path).and_then(|metadata| {
                 args.yes.yes = confirm_publish(&ConfirmPublishArgs {
-                    action: "Update and publish metadata for",
+                    action: "Update and publish metadata for".into(),
                     zendo_id: &metadata.zendo_id,
                     sandbox,
                     draft: args.draft.draft,
