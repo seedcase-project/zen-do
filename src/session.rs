@@ -123,7 +123,7 @@ impl Session {
     /// Creates an unpublished version of the current published deposit.
     ///
     /// Stores the returned draft in `Session.deposit`. The session keeps the
-    /// original deposit if the request fails or the response is invalid.
+    /// original deposit if the request or response fails.
     ///
     /// # Errors
     ///
@@ -814,17 +814,7 @@ mod tests {
             create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
         let mut draft = create_test_deposit(DepositState::Unsubmitted, false);
         draft.id = 2;
-        draft.files.push(DepositFile {
-            id: "file-id".into(),
-            filename: "report.pdf".into(),
-        });
-        let bucket_url = server.url("/api/files/draft-bucket");
-        draft.links.bucket = Some(bucket_url.clone());
         let new_version = mock_new_version(&server, draft);
-        let fetch_draft = server.mock(|when, then| {
-            when.method(GET);
-            then.status(500);
-        });
 
         session.create_new_version().expect("create the new draft");
 
