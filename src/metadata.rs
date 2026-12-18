@@ -9,7 +9,7 @@ use toml_example::TomlExample;
 
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
-upload_type = "random"
+upload_type = "other"
 
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
@@ -68,6 +68,7 @@ impl TryFrom<String> for ZendoId {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
+#[serde(deny_unknown_fields)]
 pub struct Metadata {
     /// The title of the deposit.
     pub title: String,
@@ -76,9 +77,8 @@ pub struct Metadata {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
 
-    // TODO: Create an UploadType enum.
     /// The type of the deposit.
-    pub upload_type: String,
+    pub upload_type: UploadType,
 
     /// This is a required ID for zen-do.
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
@@ -114,6 +114,7 @@ impl ZendoId {
 
 /// The type containing the details of the creator/author of a Zenodo deposit.
 #[derive(Debug, Deserialize, Serialize, PartialEq, Default, TomlExample)]
+#[serde(deny_unknown_fields)]
 pub struct Creator {
     /// The full name of the creator/author.
     #[toml_example(default = "your-name-here")]
@@ -186,7 +187,48 @@ pub enum RelatedIdentifierRelation {
     Obsoletes,
 }
 
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum UploadType {
+    #[default]
+    Publication,
+    Poster,
+    Presentation,
+    Dataset,
+    Image,
+    Video,
+    Software,
+    Lesson,
+    Physicalobject,
+    Model,
+    Workflow,
+    Event,
+    Other,
+}
+
+impl UploadType {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Publication => "publication",
+            Self::Poster => "poster",
+            Self::Presentation => "presentation",
+            Self::Dataset => "dataset",
+            Self::Image => "image",
+            Self::Video => "video",
+            Self::Software => "software",
+            Self::Lesson => "lesson",
+            Self::Physicalobject => "physicalobject",
+            Self::Model => "model",
+            Self::Workflow => "workflow",
+            Self::Event => "event",
+            Self::Other => "other",
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RelatedIdentifierCheck {
     pub identifier: String,
     pub relation: RelatedIdentifierRelation,
@@ -235,7 +277,7 @@ impl TryFrom<RelatedIdentifierCheck> for RelatedIdentifier {
 /// # Errors
 ///
 /// Outputs a `Box` containing an error if the file couldn't be read correctly
-/// or if the TOML couldn't be parsed.
+/// or if the TOML couldn't be parsed, including if it contains unknown fields.
 pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
     // `&Path` is a borrowed immutable reference to a file on the system.
 
@@ -275,6 +317,36 @@ mod tests {
         assert!(metadata.is_ok())
     }
 
+    fn assert_unknown_field_rejected(input: &str, field: &str) {
+        let err = toml::from_str::<Metadata>(input).expect_err("unknown field should be rejected");
+        assert!(
+            err.message().contains(&format!("unknown field `{field}`")),
+            "Unexpected error: {err}"
+        );
+    }
+
+    #[test]
+    fn test_rejects_unknown_top_level_field() {
+        let input = format!("versions = \"1.0.0\"\n{EXAMPLE_METADATA}");
+        assert_unknown_field_rejected(&input, "versions");
+    }
+
+    #[test]
+    fn test_rejects_unknown_creator_field() {
+        let input = EXAMPLE_METADATA.replacen(
+            "[[creators]]",
+            "[[creators]]\naffiliations = \"University\"",
+            1,
+        );
+        assert_unknown_field_rejected(&input, "affiliations");
+    }
+
+    #[test]
+    fn test_rejects_unknown_related_identifier_field() {
+        let input = format!("{EXAMPLE_METADATA}\nschemes = \"doi\"");
+        assert_unknown_field_rejected(&input, "schemes");
+    }
+
     #[test]
     fn test_reading_metadata() {
         // TODO: Refactor to write to memory representation of writing, not
@@ -302,7 +374,7 @@ mod tests {
             &metadata_path,
             r#"
         title = ""
-        upload_type = ""
+        upload_type = "poster"
         zendo_id = "my-org:my-project"
         creators = []
         description = ""

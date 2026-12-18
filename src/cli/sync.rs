@@ -41,7 +41,7 @@ pub fn sync(args: &SyncArgs) -> Result<(), Box<dyn Error>> {
 mod tests {
     // To import all code from above in this file.
     use super::*;
-    use crate::metadata::{EXAMPLE_METADATA, Metadata, RelatedIdentifierRelation};
+    use crate::metadata::{EXAMPLE_METADATA, Metadata, RelatedIdentifierRelation, UploadType};
     use crate::sync::{
         CffAuthor, CffIdentifier, CffIdentifierType, CffWorkType, CitationCff, FormatFileName,
         JsonCreator, JsonRelatedIdentifier,
@@ -322,7 +322,7 @@ authors:
         let metadata_path = temp_dir.path().join(".zenodo.toml");
         let metadata = r#"
 title = "Test"
-upload_type = "test"
+upload_type = "publication"
 description = "Test description"
 zendo_id = "my-org:project:book"
 version = ""
@@ -362,7 +362,7 @@ resource_type = "test"
         let metadata_path = temp_dir.path().join(".zenodo.toml");
         let metadata = r#"
 title = "Test"
-upload_type = "test"
+upload_type = "publication"
 description = "Test description"
 zendo_id = "my-org:project:book"
 version = ""
@@ -403,7 +403,7 @@ resource_type = "test"
         let zenodo_json = ZenodoJson {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
-            upload_type: "poster".into(),
+            upload_type: UploadType::Poster.as_str().to_string(),
             description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {
                 name: "Zenodo JSON User".into(),
@@ -435,7 +435,7 @@ resource_type = "test"
 
     fn assert_zenodo_json_matches_metadata(zenodo_json: &ZenodoJson, metadata: &Metadata) {
         assert_eq!(zenodo_json.title, metadata.title);
-        assert_eq!(zenodo_json.upload_type, metadata.upload_type);
+        assert_eq!(zenodo_json.upload_type, metadata.upload_type.as_str());
         assert_eq!(
             zenodo_json.creators,
             vec![JsonCreator {
@@ -458,7 +458,7 @@ resource_type = "test"
         expected_related_identifiers.push(JsonRelatedIdentifier {
             identifier: metadata.zendo_id.to_urn(),
             relation: RelatedIdentifierRelation::IsIdenticalTo,
-            resource_type: metadata.upload_type.clone(),
+            resource_type: metadata.upload_type.as_str().to_string(),
             scheme: Some("urn".into()),
         });
         assert_eq!(
