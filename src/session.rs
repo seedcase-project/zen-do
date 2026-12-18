@@ -28,8 +28,7 @@ pub struct Session {
     pub zendo_id: Option<ZendoId>,
 
     /// The deposit from Zenodo. `None` if it hasn't been fetched or
-    /// wasn't found. Note that `files` is empty for drafts, because Zenodo's
-    /// search doesn't include them.
+    /// wasn't found. For drafts returned by Zenodo's search, `files` is empty.
     pub deposit: Option<Deposit>,
 }
 
@@ -116,6 +115,45 @@ impl Session {
         let draft: Deposit = serde_json::from_str(&response.text()?)?;
         if draft.id != id {
             return Err("Zenodo returned an unexpected deposit ID.".into());
+        }
+        self.deposit = Some(draft);
+        Ok(self)
+    }
+
+    /// Creates an unpublished version of the current published deposit.
+    ///
+    /// Stores the returned draft in `Session.deposit`. The session keeps the
+    /// original deposit if the request fails or the response is unexpected.
+    ///
+    /// # Errors
+    ///
+    /// Errors if no published deposit is loaded, the request fails, or
+    /// Zenodo does not return a new unpublished draft.
+    pub fn create_new_version(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        let deposit = self
+            .deposit
+            .as_ref()
+            .ok_or("Needs a Zenodo deposit, but none is found. Use `get_deposit()` first.")?;
+        if deposit.state != DepositState::Done || !deposit.submitted {
+            return Err("A published deposit is required to create a new version.".into());
+        }
+        let id = deposit.id;
+
+        let response = self
+            .connection
+            .post(format!("{}/{id}/actions/newversion", self.url))
+            .headers(self.headers.clone())
+            .send()?
+            .error_for_status()?;
+        let draft: Deposit = serde_json::from_str(&response.text()?)?;
+        if draft.id == id
+            || draft.submitted
+            || !matches!(
+                draft.state,
+                DepositState::InProgress | DepositState::Unsubmitted
+            )
+        {
+            return Err("Zenodo did not return an unpublished draft for the new version.".into());
         }
         self.deposit = Some(draft);
         Ok(self)
@@ -407,6 +445,16 @@ mod tests {
                 .header("authorization", "Bearer test-token")
                 .body("");
             then.status(error_code.unwrap_or(201)).body(response_body);
+        })
+    }
+
+    fn mock_new_version(server: &MockServer, deposit: Deposit) -> Mock<'_> {
+        server.mock(move |when, then| {
+            when.method(POST)
+                .path(format!("{}/1/actions/newversion", Session::API_PATH))
+                .header("authorization", "Bearer test-token")
+                .body("");
+            then.status(201).json_body_obj(&deposit);
         })
     }
 
@@ -757,6 +805,74 @@ mod tests {
 
         edit.assert();
         assert!(session.is_draft());
+    }
+
+    #[test]
+    fn create_new_version_stores_the_draft_returned_by_the_post() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let mut draft = create_test_deposit(DepositState::Unsubmitted, false);
+        draft.id = 2;
+        let new_version = mock_new_version(&server, draft);
+
+        session.create_new_version().expect("create the new draft");
+
+        new_version.assert();
+        let saved_draft = session.deposit.expect("session has the new draft");
+        assert_eq!(saved_draft.id, 2);
+        assert_eq!(saved_draft.state, DepositState::Unsubmitted);
+        assert!(!saved_draft.submitted);
+    }
+
+    #[test]
+    fn create_new_version_requires_a_published_deposit() {
+        let server = MockServer::start();
+        let new_version = mock_new_version(&server, create_test_deposit(DepositState::Done, true));
+        let mut session = create_test_session(&server, None);
+
+        let missing = session
+            .create_new_version()
+            .err()
+            .expect("no deposit is loaded");
+        assert!(missing.to_string().contains("none is found"));
+
+        for (state, submitted) in [
+            (DepositState::InProgress, true),
+            (DepositState::Unsubmitted, false),
+            (DepositState::Error, true),
+        ] {
+            session.deposit = Some(create_test_deposit(state, submitted));
+            let error = session
+                .create_new_version()
+                .err()
+                .expect("deposit is not a published record");
+            assert!(
+                error
+                    .to_string()
+                    .contains("A published deposit is required")
+            );
+        }
+        new_version.assert_calls(0);
+    }
+
+    #[test]
+    fn create_new_version_keeps_the_deposit_if_the_post_returns_the_original() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let new_version = mock_new_version(&server, create_test_deposit(DepositState::Done, true));
+
+        let error = session
+            .create_new_version()
+            .err()
+            .expect("Zenodo returned the original deposit");
+
+        new_version.assert();
+        assert!(error.to_string().contains("an unpublished draft"));
+        let deposit = session.deposit.expect("session keeps the original deposit");
+        assert_eq!(deposit.id, 1);
+        assert_eq!(deposit.state, DepositState::Done);
     }
 
     #[test]
