@@ -9,6 +9,7 @@ use zen_do::cli::publish::PublishArgs;
 use zen_do::cli::set_version::{SetVersionArgs, set_version};
 use zen_do::cli::sync::{SyncArgs, sync};
 use zen_do::cli::{GetArgs, UpdateArgs};
+use zen_do::metadata::read_metadata;
 use zen_do::session::create_session;
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -103,7 +104,8 @@ fn main() -> ExitCode {
         },
 
         Commands::Discard(args) => {
-            let result = create_session(&args.metadata_path.metadata_path, args.sandbox.sandbox)
+            let result = read_metadata(&args.metadata_path.metadata_path)
+                .and_then(|metadata| create_session(Some(&metadata), args.sandbox.sandbox))
                 .and_then(discard);
 
             match result {
