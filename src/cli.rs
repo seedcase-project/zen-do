@@ -53,7 +53,8 @@ pub struct MetadataPathArg {
 
 /// Inputs for confirming publication before contacting Zenodo.
 pub struct ConfirmPublishArgs {
-    /// The start of the prompt, e.g. "Publish" or "Update and publish metadata for".
+    /// The start of the prompt, e.g. "Publish" or "Update and publish metadata
+    /// for".
     pub action: String,
     pub metadata_path: PathBuf,
     pub sandbox: bool,

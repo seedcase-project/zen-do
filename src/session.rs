@@ -568,6 +568,7 @@ mod tests {
             links: DepositLinks {
                 bucket: Some(server.url(TEST_BUCKET_URL)),
                 latest_draft: None,
+                html: None,
             },
             ..create_test_deposit(DepositState::Unsubmitted, false)
         };
