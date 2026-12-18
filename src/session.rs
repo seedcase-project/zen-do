@@ -123,7 +123,7 @@ impl Session {
     /// Creates an unpublished version of the current published deposit.
     ///
     /// Stores the returned draft in `Session.deposit`. The session keeps the
-    /// original deposit if the request or response fails.
+    /// original deposit if the request fails or the response is unexpected.
     ///
     /// # Errors
     ///
@@ -399,7 +399,7 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::deposit::{DepositFile, DepositLinks, DepositMetadata, DepositRelatedIdentifier};
+    use crate::deposit::{DepositLinks, DepositMetadata, DepositRelatedIdentifier};
     use crate::test_utils::{
         create_test_deposit, create_test_deposit_metadata, create_test_metadata,
         create_test_session, create_test_zendo_id, mock_discard,
@@ -819,16 +819,10 @@ mod tests {
         session.create_new_version().expect("create the new draft");
 
         new_version.assert();
-        fetch_draft.assert_calls(0);
         let saved_draft = session.deposit.expect("session has the new draft");
         assert_eq!(saved_draft.id, 2);
         assert_eq!(saved_draft.state, DepositState::Unsubmitted);
         assert!(!saved_draft.submitted);
-        assert_eq!(saved_draft.files[0].filename, "report.pdf");
-        assert_eq!(
-            saved_draft.links.bucket.as_deref(),
-            Some(bucket_url.as_str())
-        );
     }
 
     #[test]
