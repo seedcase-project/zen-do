@@ -105,7 +105,7 @@ fn main() -> ExitCode {
 
         Commands::Discard(args) => {
             let result = read_metadata(&args.metadata_path.metadata_path)
-                .and_then(|metadata| create_session(&metadata, args.sandbox.sandbox))
+                .and_then(|metadata| create_session(Some(&metadata), args.sandbox.sandbox))
                 .and_then(discard);
 
             match result {

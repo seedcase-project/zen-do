@@ -349,9 +349,13 @@ impl Session {
 /// # Errors
 ///
 /// Errors if reading the token fails or if the session couldn't be initialised.
-pub fn create_session(metadata: &Metadata, sandbox: bool) -> Result<Session, Box<dyn Error>> {
+pub fn create_session(
+    metadata: Option<&Metadata>,
+    sandbox: bool,
+) -> Result<Session, Box<dyn Error>> {
     let token = get_token(sandbox)?;
-    Session::new(sandbox, &token, Some(metadata.zendo_id.clone()))
+    let zendo_id = metadata.map(|metadata| metadata.zendo_id.clone());
+    Session::new(sandbox, &token, zendo_id)
 }
 
 #[cfg(test)]
