@@ -476,6 +476,7 @@ mod tests {
     fn create_test_session_for_file_upload(server: &MockServer) -> Session {
         let deposit = Deposit {
             links: DepositLinks {
+                html: None,
                 bucket: Some(server.url(TEST_BUCKET_URL)),
                 latest_draft: None,
             },
