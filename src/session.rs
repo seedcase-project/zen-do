@@ -342,6 +342,39 @@ impl Session {
 
         Ok(self)
     }
+
+    /// Deletes all files from a deposit.
+    ///
+    /// Sends one request per file to Zenodo, deleting them sequentially. If a
+    /// request fails, any files deleted successfully before the failure stay
+    /// deleted, and no further deletions are attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no deposit is loaded, if the deposit has been
+    /// published, or if a delete request fails.
+    pub fn delete_files(&mut self) -> Result<&mut Self, Box<dyn Error>> {
+        let deposit = self
+            .deposit
+            .as_ref()
+            .ok_or("No Zenodo deposit found. Use `get_deposit()` first.")?;
+
+        if deposit.submitted {
+            return Err(
+                "Cannot delete files from a published deposit. Create a new version first.".into(),
+            );
+        }
+
+        for file in &deposit.files {
+            self.connection
+                .delete(format!("{}/{}/files/{}", self.url, deposit.id, file.id))
+                .headers(self.headers.clone())
+                .send()?
+                .error_for_status()?;
+        }
+
+        Ok(self)
+    }
 }
 
 /// Creates a session.
@@ -361,13 +394,13 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::deposit::{DepositLinks, DepositMetadata, DepositRelatedIdentifier};
+    use crate::deposit::{DepositFile, DepositLinks, DepositMetadata, DepositRelatedIdentifier};
     use crate::test_utils::{
         create_test_deposit, create_test_deposit_metadata, create_test_metadata,
         create_test_session, create_test_zendo_id, mock_discard,
     };
     use httpmock::{
-        Method::{GET, POST, PUT},
+        Method::{DELETE, GET, POST, PUT},
         Mock, MockServer,
     };
     use serde_json;
@@ -456,6 +489,15 @@ mod tests {
         })
     }
 
+    fn mock_delete_file(server: &MockServer, file_id: String, error_code: Option<u16>) -> Mock<'_> {
+        server.mock(|when, then| {
+            when.method(DELETE)
+                .path(format!("{}/1/files/{}", Session::API_PATH, file_id))
+                .header("authorization", "Bearer test-token");
+            then.status(error_code.unwrap_or(204));
+        })
+    }
+
     fn mock_any(server: &MockServer) -> Mock<'_> {
         server.mock(|when, then| {
             when.any_request();
@@ -479,6 +521,22 @@ mod tests {
         let path = dir.join(name);
         fs::write(&path, contents).unwrap();
         path
+    }
+
+    fn create_test_deposit_with_files() -> Deposit {
+        Deposit {
+            files: vec![
+                DepositFile {
+                    id: "file-1-id".into(),
+                    filename: "file.txt".into(),
+                },
+                DepositFile {
+                    id: "file-2-id".into(),
+                    filename: "report.pdf".into(),
+                },
+            ],
+            ..create_test_deposit(DepositState::Unsubmitted, false)
+        }
     }
 
     #[test]
@@ -568,6 +626,76 @@ mod tests {
 
         assert!(session.add_files(vec![&missing_file]).is_err());
         mock.assert_calls(0);
+    }
+
+    #[test]
+    fn delete_files_succeeds() {
+        let server = MockServer::start();
+        let deposit = create_test_deposit_with_files();
+        let mut session = create_test_session(&server, Some(deposit.clone()));
+        let mock_delete_1 = mock_delete_file(&server, deposit.files[0].id.clone(), None);
+        let mock_delete_2 = mock_delete_file(&server, deposit.files[1].id.clone(), None);
+
+        session
+            .delete_files()
+            .expect("file deletion should succeed");
+
+        mock_delete_1.assert();
+        mock_delete_2.assert();
+    }
+
+    #[test]
+    fn delete_files_succeeds_with_no_files() {
+        let server = MockServer::start();
+        let mut session = create_test_session(
+            &server,
+            Some(create_test_deposit(DepositState::Unsubmitted, false)),
+        );
+        let mock_any = mock_any(&server);
+
+        session
+            .delete_files()
+            .expect("file deletion should succeed");
+
+        mock_any.assert_calls(0);
+    }
+
+    #[test]
+    fn delete_files_fails_with_no_deposit() {
+        let server = MockServer::start();
+        let mut session = create_test_session(&server, None);
+        let mock_any = mock_any(&server);
+
+        assert!(session.delete_files().is_err());
+        mock_any.assert_calls(0);
+    }
+
+    #[test]
+    fn delete_files_fails_if_deposit_submitted() {
+        let server = MockServer::start();
+        let deposit = Deposit {
+            submitted: true,
+            state: DepositState::Done,
+            ..create_test_deposit_with_files()
+        };
+        let mut session = create_test_session(&server, Some(deposit));
+        let mock_any = mock_any(&server);
+
+        assert!(session.delete_files().is_err());
+        mock_any.assert_calls(0);
+    }
+
+    #[test]
+    fn delete_files_fails_if_request_fails() {
+        let server = MockServer::start();
+        let deposit = create_test_deposit_with_files();
+        let mut session = create_test_session(&server, Some(deposit.clone()));
+        let mock_delete_1 = mock_delete_file(&server, deposit.files[0].id.clone(), None);
+        let mock_delete_2 = mock_delete_file(&server, deposit.files[1].id.clone(), Some(404));
+
+        assert!(session.delete_files().is_err());
+        mock_delete_1.assert();
+        mock_delete_2.assert();
     }
 
     #[test]
