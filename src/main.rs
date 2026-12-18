@@ -8,7 +8,8 @@ use zen_do::cli::list::ListArgs;
 use zen_do::cli::publish::PublishArgs;
 use zen_do::cli::set_version::{SetVersionArgs, set_version};
 use zen_do::cli::sync::{SyncArgs, sync};
-use zen_do::cli::{GetArgs, UpdateArgs};
+use zen_do::cli::update::{UpdateArgs, update};
+use zen_do::cli::{ConfirmPublishArgs, GetArgs, confirm_publish};
 use zen_do::session::create_session;
 
 // TODO: Include `verbose` flag everywhere with `clap-verbosity-flag`?
@@ -54,14 +55,15 @@ enum Commands {
     ///
     /// Reads `.zenodo.toml` by default. Missing required fields cause an error.
     /// Omitted optional fields are cleared when the draft is published. The
-    /// files and DOI stay unchanged.
+    /// files and DOI stay unchanged. Asks for confirmation before making
+    /// changes unless `--draft` or `--yes` is set.
     Update(UpdateArgs),
 }
 
 fn main() -> ExitCode {
-    let args = Cli::parse();
+    let mut args = Cli::parse();
 
-    match &args.command {
+    match &mut args.command {
         Commands::Init(args) => match init(args) {
             Ok(()) => {
                 println!("Created an empty `.zenodo.toml` file.");
@@ -119,9 +121,35 @@ fn main() -> ExitCode {
         #[allow(unused_variables)]
         Commands::Publish(args) => todo!("Not started yet"),
 
-        // TODO: Remove once implemented
-        #[allow(unused_variables)]
-        Commands::Update(args) => todo!("Not started yet"),
+        Commands::Update(args) => {
+            let sandbox = args.sandbox.sandbox;
+            let confirmation = confirm_publish(ConfirmPublishArgs {
+                action: "Update and publish metadata for".into(),
+                metadata_path: args.metadata_path.metadata_path.clone(),
+                sandbox,
+                draft: args.draft.draft,
+                yes: args.yes.yes,
+            });
+            let result = match confirmation {
+                Ok(false) if !args.draft.draft => {
+                    Ok("Update cancelled. No changes were made.".into())
+                }
+                Ok(yes) => {
+                    args.yes.yes = yes;
+                    create_session(&args.metadata_path.metadata_path, sandbox)
+                        .and_then(|session| update(session, args))
+                }
+                Err(err) => Err(err),
+            };
+
+            match result {
+                Ok(message) => println!("{message}"),
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
     }
 
     ExitCode::SUCCESS

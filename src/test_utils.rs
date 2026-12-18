@@ -56,6 +56,7 @@ pub(crate) fn create_test_deposit(state: DepositState, submitted: bool) -> Depos
         files: vec![],
         metadata: create_test_deposit_metadata(),
         links: DepositLinks {
+            html: None,
             bucket: None,
             latest_draft: None,
         },
