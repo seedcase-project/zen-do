@@ -34,7 +34,7 @@ pub struct Deposit {
 }
 
 /// A file attached to a deposit on Zenodo.
-#[derive(Debug, Deserialize, Serialize, Clone)]
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]
 pub struct DepositFile {
     /// Deposition file identifier.
     pub id: String,

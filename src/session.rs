@@ -356,7 +356,7 @@ impl Session {
     pub fn delete_files(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         let deposit = self
             .deposit
-            .as_ref()
+            .as_mut()
             .ok_or("No Zenodo deposit found. Use `get_deposit()` first.")?;
 
         if deposit.submitted {
@@ -365,12 +365,15 @@ impl Session {
             );
         }
 
-        for file in &deposit.files {
+        let file_ids: Vec<_> = deposit.files.iter().map(|file| file.id.clone()).collect();
+        for file_id in file_ids {
             self.connection
-                .delete(format!("{}/{}/files/{}", self.url, deposit.id, file.id))
+                .delete(format!("{}/{}/files/{file_id}", self.url, deposit.id))
                 .headers(self.headers.clone())
                 .send()?
                 .error_for_status()?;
+
+            deposit.files.retain(|file| file.id != file_id);
         }
 
         Ok(self)
@@ -642,6 +645,7 @@ mod tests {
 
         mock_delete_1.assert();
         mock_delete_2.assert();
+        assert!(session.deposit.unwrap().files.is_empty());
     }
 
     #[test]
@@ -683,6 +687,7 @@ mod tests {
 
         assert!(session.delete_files().is_err());
         mock_any.assert_calls(0);
+        assert_eq!(session.deposit.unwrap().files.len(), 2);
     }
 
     #[test]
@@ -702,6 +707,7 @@ mod tests {
         mock_delete_1.assert();
         mock_delete_2.assert();
         mock_delete_3.assert_calls(0);
+        assert_eq!(session.deposit.unwrap().files, deposit.files[1..]);
     }
 
     #[test]
