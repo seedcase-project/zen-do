@@ -688,14 +688,20 @@ mod tests {
     #[test]
     fn delete_files_fails_if_request_fails() {
         let server = MockServer::start();
-        let deposit = create_test_deposit_with_files();
+        let mut deposit = create_test_deposit_with_files();
+        deposit.files.push(DepositFile {
+            id: "file-3-id".into(),
+            filename: "file.csv".into(),
+        });
         let mut session = create_test_session(&server, Some(deposit.clone()));
         let mock_delete_1 = mock_delete_file(&server, deposit.files[0].id.clone(), None);
         let mock_delete_2 = mock_delete_file(&server, deposit.files[1].id.clone(), Some(404));
+        let mock_delete_3 = mock_delete_file(&server, deposit.files[2].id.clone(), None);
 
         assert!(session.delete_files().is_err());
         mock_delete_1.assert();
         mock_delete_2.assert();
+        mock_delete_3.assert_calls(0);
     }
 
     #[test]
