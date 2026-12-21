@@ -233,7 +233,10 @@ impl Session {
         deposits.retain(|deposit| deposit.has_zendo_id(zendo_id));
 
         let deposit_id = match deposits.len() {
-            0 => return Ok(self),
+            0 => {
+                self.deposit = None;
+                return Ok(self);
+            }
             // remove(0) removes and returns the first element and gives us ownership of it.
             // `self.deposit` needs ownership. If we used `get(0)``, it would return a reference.
             1 => deposits.remove(0).id,
@@ -623,7 +626,8 @@ mod tests {
     #[test]
     fn get_deposit_with_no_match() {
         let server = MockServer::start();
-        let mut session = create_test_session(&server, None);
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
         let mock_get_deposits = mock_get_deposits(&server, vec![]);
         let mock_get_deposit =
             mock_get_deposit(&server, create_test_deposit(DepositState::Done, true), None);
@@ -633,6 +637,7 @@ mod tests {
         mock_get_deposits.assert();
         mock_get_deposit.assert_calls(0);
         assert!(result.is_ok());
+        assert!(session.deposit.is_none());
     }
 
     #[test]
