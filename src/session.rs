@@ -2,6 +2,7 @@ use crate::deposit::{Deposit, DepositState};
 use crate::get_token::get_token;
 use crate::metadata::{Metadata, ZendoId, read_metadata};
 use crate::sync::ZenodoJson;
+use nonempty::NonEmpty;
 use reqwest::header;
 use std::error::Error;
 use std::path::Path;
@@ -295,7 +296,7 @@ impl Session {
         Ok(self)
     }
 
-    /// Uploads files to a deposit.
+    /// Uploads one or more files to a deposit.
     ///
     /// Sends one request per file to Zenodo, uploading them sequentially. If a
     /// request fails, any files uploaded successfully before the failure are
@@ -306,7 +307,7 @@ impl Session {
     /// Returns an error if no deposit is loaded, if the deposit has been
     /// published or has no bucket link, if a file cannot be opened, or if an
     /// upload request fails.
-    pub fn add_files(&mut self, files: Vec<&Path>) -> Result<&mut Self, Box<dyn Error>> {
+    pub fn add_files(&mut self, files: NonEmpty<&Path>) -> Result<&mut Self, Box<dyn Error>> {
         let deposit = self
             .deposit
             .as_ref()
@@ -370,6 +371,7 @@ mod tests {
         Method::{GET, POST, PUT},
         Mock, MockServer,
     };
+    use nonempty::nonempty;
     use serde_json;
 
     // Session with a specific local deposit, without making an API request.
@@ -492,8 +494,9 @@ mod tests {
         let mock_1 = mock_upload_file(&server, "file_1.txt".into(), "file 1 contents".into(), None);
         let mock_2 = mock_upload_file(&server, "file_2.csv".into(), "file,2,contents".into(), None);
 
+        let files = nonempty![file_1.as_path(), file_2.as_path()];
         session
-            .add_files(vec![&file_1, &file_2])
+            .add_files(files)
             .expect("file upload should succeed");
 
         mock_1.assert();
@@ -516,7 +519,8 @@ mod tests {
             Some(404),
         );
 
-        assert!(session.add_files(vec![&file_1, &file_2]).is_err());
+        let files = nonempty![file_1.as_path(), file_2.as_path()];
+        assert!(session.add_files(files).is_err());
         mock_1.assert();
         mock_2.assert();
     }
@@ -527,7 +531,8 @@ mod tests {
         let mut session = create_test_session(&server, None);
         let mock = mock_any(&server);
 
-        assert!(session.add_files(vec![Path::new("test_file.txt")]).is_err());
+        let files = NonEmpty::new(Path::new("test_file.txt"));
+        assert!(session.add_files(files).is_err());
         mock.assert_calls(0);
     }
 
@@ -540,7 +545,8 @@ mod tests {
         deposit.submitted = true;
         let mock = mock_any(&server);
 
-        assert!(session.add_files(vec![Path::new("test_file.txt")]).is_err());
+        let files = NonEmpty::new(Path::new("test_file.txt"));
+        assert!(session.add_files(files).is_err());
         mock.assert_calls(0);
     }
 
@@ -553,7 +559,8 @@ mod tests {
         );
         let mock = mock_any(&server);
 
-        assert!(session.add_files(vec![Path::new("test_file.txt")]).is_err());
+        let files = NonEmpty::new(Path::new("test_file.txt"));
+        assert!(session.add_files(files).is_err());
         mock.assert_calls(0);
     }
 
@@ -566,7 +573,8 @@ mod tests {
         let mut session = create_test_session_for_file_upload(&server);
         let mock = mock_any(&server);
 
-        assert!(session.add_files(vec![&missing_file]).is_err());
+        let files = NonEmpty::new(missing_file.as_path());
+        assert!(session.add_files(files).is_err());
         mock.assert_calls(0);
     }
 

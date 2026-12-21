@@ -533,8 +533,10 @@ field.
 The signature is:
 
 ```rust
+use nonempty::NonEmpty;
+
 impl Session {
-    pub fn add_files(&mut self, files: NonEmptyVec<&Path>) -> Result<&mut Self, Error>
+    pub fn add_files(&mut self, files: NonEmpty<&Path>) -> Result<&mut Self, Error>
 }
 ```
 
