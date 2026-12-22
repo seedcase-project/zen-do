@@ -8,7 +8,7 @@ use crate::metadata::ZendoId;
 ///
 /// Only holds the fields zen-do uses. Any other fields in the response from
 /// Zenodo are ignored when deserialising.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Deposit {
     /// Deposit identifier.
     pub id: u64,
@@ -34,7 +34,7 @@ pub struct Deposit {
 }
 
 /// A file attached to a deposit on Zenodo.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]
 pub struct DepositFile {
     /// Deposition file identifier.
     pub id: String,
@@ -48,7 +48,7 @@ pub struct DepositFile {
 /// Not the same as `metadata::Metadata`, which holds what the user writes in
 /// the `.zenodo.toml`. Fields are optional here because deposits that weren't
 /// made by zen-do might not have them (e.g., empty drafts).
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct DepositMetadata {
     /// Title of the deposit.
     pub title: Option<String>,
@@ -66,7 +66,7 @@ pub struct DepositMetadata {
 ///
 /// Kept separate from `metadata::RelatedIdentifier`, which rejects the
 /// `urn:zendo:` identifier that is stored here on Zenodo.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct DepositRelatedIdentifier {
     /// Persistent identifier.
     pub identifier: String,
@@ -86,7 +86,7 @@ pub enum DepositState {
 }
 
 /// Links Zenodo includes with a deposit. Only keeping the ones zen-do needs.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct DepositLinks {
     /// URL to upload files to.
     pub bucket: Option<String>,
