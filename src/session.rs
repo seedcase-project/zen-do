@@ -372,7 +372,7 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::deposit::{DepositLinks, DepositMetadata, DepositRelatedIdentifier};
+    use crate::deposit::{DepositFile, DepositLinks, DepositMetadata, DepositRelatedIdentifier};
     use crate::test_utils::{
         create_test_deposit, create_test_deposit_metadata, create_test_metadata,
         create_test_session, create_test_zendo_id, mock_discard,
@@ -650,7 +650,12 @@ mod tests {
         other_deposit.metadata.related_identifiers[0].identifier = "something else".into();
         let mock_get_deposits =
             mock_get_deposits(&server, vec![matching_deposit.clone(), other_deposit]);
-        let mock_get_deposit = mock_get_deposit(&server, matching_deposit, None);
+        let mut full_deposit = matching_deposit;
+        full_deposit.files.push(DepositFile {
+            id: "file-1".into(),
+            filename: "report.pdf".into(),
+        });
+        let mock_get_deposit = mock_get_deposit(&server, full_deposit.clone(), None);
 
         session.get_deposit().expect("Ok session");
 
@@ -658,6 +663,7 @@ mod tests {
         mock_get_deposit.assert();
         let deposit = session.deposit.expect("Session has deposit");
         assert_eq!(deposit.id, 1);
+        assert_eq!(deposit.files, full_deposit.files);
     }
 
     #[test]
