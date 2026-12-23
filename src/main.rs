@@ -125,9 +125,17 @@ fn main() -> ExitCode {
 
         Commands::Update(args) => {
             let sandbox = args.sandbox.sandbox;
+            let metadata = match read_metadata(&args.metadata_path.metadata_path) {
+                Ok(metadata) => metadata,
+                Err(err) => {
+                    eprintln!("Error: {err}");
+                    return ExitCode::FAILURE;
+                }
+            };
+
             let confirmation = confirm_publish(ConfirmPublishArgs {
                 action: "Update and publish metadata for".into(),
-                metadata_path: args.metadata_path.metadata_path.clone(),
+                zendo_id: metadata.zendo_id.clone(),
                 sandbox,
                 draft: args.draft.draft,
                 yes: args.yes.yes,
@@ -138,8 +146,8 @@ fn main() -> ExitCode {
                 }
                 Ok(yes) => {
                     args.yes.yes = yes;
-                    create_session(&args.metadata_path.metadata_path, sandbox)
-                        .and_then(|session| update(session, args))
+                    create_session(Some(&metadata), sandbox)
+                        .and_then(|session| update(session, args, &metadata))
                 }
                 Err(err) => Err(err),
             };

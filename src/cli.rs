@@ -1,5 +1,5 @@
 use crate::deposit::Deposit;
-use crate::metadata::read_metadata;
+use crate::metadata::ZendoId;
 use crate::session::zenodo_host;
 use clap::Args;
 use std::error::Error;
@@ -56,7 +56,7 @@ pub struct ConfirmPublishArgs {
     /// The start of the prompt, e.g. "Publish" or "Update and publish metadata
     /// for".
     pub action: String,
-    pub metadata_path: PathBuf,
+    pub zendo_id: ZendoId,
     pub sandbox: bool,
     pub draft: bool,
     pub yes: bool,
@@ -69,12 +69,11 @@ pub struct ConfirmPublishArgs {
 ///
 /// # Errors
 ///
-/// Returns an error if reading the metadata, flushing stdout, or reading the
-/// reply fails.
+/// Returns an error if flushing stdout or reading the reply fails.
 pub fn confirm_publish(args: ConfirmPublishArgs) -> Result<bool, Box<dyn Error>> {
     let ConfirmPublishArgs {
         action,
-        metadata_path,
+        zendo_id,
         sandbox,
         draft,
         yes,
@@ -86,7 +85,6 @@ pub fn confirm_publish(args: ConfirmPublishArgs) -> Result<bool, Box<dyn Error>>
         return Ok(true);
     }
 
-    let zendo_id = read_metadata(&metadata_path)?.zendo_id;
     let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
     print!(
         "{action} {environment} deposit with Zendo ID '{}'? [y/N] ",
@@ -111,16 +109,14 @@ fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String 
 mod tests {
     use super::*;
     use crate::deposit::DepositState;
-    use crate::test_utils::create_test_deposit;
+    use crate::test_utils::{create_test_deposit, create_test_zendo_id};
 
     #[test]
     fn confirm_publish_skips_prompt_for_draft_and_yes() {
-        let dir = tempfile::tempdir().unwrap();
-        let metadata_path = dir.path().join(".zenodo.toml");
         let confirm = |draft, yes| {
             confirm_publish(ConfirmPublishArgs {
                 action: "Publish".into(),
-                metadata_path: metadata_path.clone(),
+                zendo_id: create_test_zendo_id(),
                 sandbox: true,
                 draft,
                 yes,
@@ -130,23 +126,6 @@ mod tests {
         assert!(!confirm(true, false));
         assert!(!confirm(true, true));
         assert!(confirm(false, true));
-    }
-
-    #[test]
-    fn confirm_publish_rejects_both_draft_yes_as_false_before_prompting() {
-        let file = tempfile::NamedTempFile::new().unwrap();
-        std::fs::write(file.path(), "title = [").unwrap();
-
-        let error = confirm_publish(ConfirmPublishArgs {
-            action: "Publish".into(),
-            metadata_path: file.path().to_path_buf(),
-            sandbox: true,
-            draft: false,
-            yes: false,
-        })
-        .expect_err("false draft and yes used, should fail before prompting");
-
-        assert!(error.is::<toml::de::Error>());
     }
 
     #[test]
