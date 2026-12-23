@@ -132,7 +132,7 @@ impl Session {
     ///
     /// Returns an error if a deposit is already loaded, the request fails, or
     /// the response cannot be parsed.
-    pub fn create_deposit(&mut self, metadata: &Metadata) -> Result<(), Box<dyn Error>> {
+    pub fn create_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
         if self.deposit.is_some() {
             return Err(
                 "Cannot create a new deposit because one is already loaded in the session.".into(),
@@ -150,7 +150,7 @@ impl Session {
 
         let new_deposit = serde_json::from_str(&response.text()?)?;
         self.deposit = Some(new_deposit);
-        Ok(())
+        Ok(self)
     }
 
     /// Updates the metadata, but not the files, of the current draft on Zenodo.
