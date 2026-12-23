@@ -404,7 +404,7 @@ impl Session {
     pub fn delete_files(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         let deposit = self
             .deposit
-            .as_ref()
+            .as_mut()
             .ok_or("No Zenodo deposit found. Use `get_deposit()` first.")?;
 
         if deposit.submitted {
@@ -413,12 +413,15 @@ impl Session {
             );
         }
 
-        for file in &deposit.files {
+        let file_ids: Vec<_> = deposit.files.iter().map(|file| file.id.clone()).collect();
+        for file_id in file_ids {
             self.connection
-                .delete(format!("{}/{}/files/{}", self.url, deposit.id, file.id))
+                .delete(format!("{}/{}/files/{file_id}", self.url, deposit.id))
                 .headers(self.headers.clone())
                 .send()?
                 .error_for_status()?;
+
+            deposit.files.retain(|file| file.id != file_id);
         }
 
         Ok(self)
@@ -703,6 +706,7 @@ mod tests {
 
         mock_delete_1.assert();
         mock_delete_2.assert();
+        assert!(session.deposit.unwrap().files.is_empty());
     }
 
     #[test]
@@ -744,19 +748,27 @@ mod tests {
 
         assert!(session.delete_files().is_err());
         mock_any.assert_calls(0);
+        assert_eq!(session.deposit.unwrap().files.len(), 2);
     }
 
     #[test]
     fn delete_files_fails_if_request_fails() {
         let server = MockServer::start();
-        let deposit = create_test_deposit_with_files();
+        let mut deposit = create_test_deposit_with_files();
+        deposit.files.push(DepositFile {
+            id: "file-3-id".into(),
+            filename: "file.csv".into(),
+        });
         let mut session = create_test_session(&server, Some(deposit.clone()));
         let mock_delete_1 = mock_delete_file(&server, deposit.files[0].id.clone(), None);
         let mock_delete_2 = mock_delete_file(&server, deposit.files[1].id.clone(), Some(404));
+        let mock_delete_3 = mock_delete_file(&server, deposit.files[2].id.clone(), None);
 
         assert!(session.delete_files().is_err());
         mock_delete_1.assert();
         mock_delete_2.assert();
+        mock_delete_3.assert_calls(0);
+        assert_eq!(session.deposit.unwrap().files, deposit.files[1..]);
     }
 
     #[test]
