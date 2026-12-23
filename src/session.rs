@@ -121,6 +121,38 @@ impl Session {
         Ok(self)
     }
 
+    /// Creates a new draft deposit with existing metadata.
+    ///
+    /// This function doesn't check if there is already a deposit with the given
+    /// Zendo ID on Zenodo. It assumes that if there is no deposit in the
+    /// session, this is because no deposit was found for the Zendo ID when
+    /// creating the session.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a deposit is already loaded, the request fails, or
+    /// the response cannot be parsed.
+    pub fn create_deposit(&mut self, metadata: &Metadata) -> Result<(), Box<dyn Error>> {
+        if self.deposit.is_some() {
+            return Err(
+                "Cannot create a new deposit because one is already loaded in the session.".into(),
+            );
+        }
+
+        let body = serde_json::json!({ "metadata": ZenodoJson::from(metadata) });
+        let response = self
+            .connection
+            .post(self.url.clone())
+            .headers(self.headers.clone())
+            .body(body.to_string())
+            .send()?
+            .error_for_status()?;
+
+        let new_deposit = serde_json::from_str(&response.text()?)?;
+        self.deposit = Some(new_deposit);
+        Ok(())
+    }
+
     /// Updates the metadata, but not the files, of the current draft on Zenodo.
     ///
     /// The contents of the TOML file completely overwrite any changes made
@@ -397,6 +429,22 @@ mod tests {
         })
     }
 
+    fn mock_create_deposit(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
+        let request_body = serde_json::json!({
+            "metadata": ZenodoJson::from(&create_test_metadata())
+        });
+        let response_body =
+            serde_json::to_string(&create_test_deposit(DepositState::Unsubmitted, false)).unwrap();
+
+        server.mock(|when, then| {
+            when.method(POST)
+                .path(Session::API_PATH)
+                .header("authorization", "Bearer test-token")
+                .json_body(request_body);
+            then.status(error_code.unwrap_or(201)).body(response_body);
+        })
+    }
+
     fn mock_edit(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
         let response_body =
             serde_json::to_string(&create_test_deposit(DepositState::InProgress, true)).unwrap();
@@ -479,6 +527,44 @@ mod tests {
         let path = dir.join(name);
         fs::write(&path, contents).unwrap();
         path
+    }
+
+    #[test]
+    fn create_deposit_succeeds() {
+        let server = MockServer::start();
+        let mut session = create_test_session(&server, None);
+        let mock_create = mock_create_deposit(&server, None);
+
+        session
+            .create_deposit(&create_test_metadata())
+            .expect("create should succeed");
+
+        mock_create.assert();
+        let deposit = session.deposit.as_ref().expect("deposit should exist");
+        assert_eq!(deposit.id, 1);
+        assert!(deposit.has_zendo_id(&create_test_zendo_id()));
+    }
+
+    #[test]
+    fn create_deposit_fails_with_deposit() {
+        let server = MockServer::start();
+        let mut session =
+            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
+        let mock = mock_any(&server);
+
+        assert!(session.create_deposit(&create_test_metadata()).is_err());
+        mock.assert_calls(0);
+    }
+
+    #[test]
+    fn create_deposit_fails_if_request_fails() {
+        let server = MockServer::start();
+        let mut session = create_test_session(&server, None);
+        let mock_create = mock_create_deposit(&server, Some(500));
+
+        assert!(session.create_deposit(&create_test_metadata()).is_err());
+        mock_create.assert();
+        assert!(session.deposit.is_none());
     }
 
     #[test]
