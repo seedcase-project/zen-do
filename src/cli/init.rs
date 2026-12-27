@@ -43,7 +43,7 @@ mod tests {
     use crate::test_utils::create_test_zenodo_toml;
 
     #[test]
-    fn test_init_command_no_prior_file() {
+    fn init_command_no_prior_file() {
         let temp_dir = tempfile::tempdir().unwrap();
 
         init(&InitArgs {
@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn test_init_command_with_prior_file() {
+    fn init_command_with_prior_file() {
         let temp_dir = tempfile::tempdir().unwrap();
 
         let (metadata_path, _) = create_test_zenodo_toml(temp_dir.path());
