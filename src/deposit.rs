@@ -157,7 +157,7 @@ mod tests {
     }"#;
 
     #[test]
-    fn test_parse_draft() {
+    fn parse_draft() {
         let deposit: Deposit =
             serde_json::from_str(DRAFT_DEPOSIT).expect("draft deposit should parse");
 
@@ -172,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_published() {
+    fn parse_published() {
         let deposit: Deposit =
             serde_json::from_str(PUBLISHED_DEPOSIT).expect("published deposit should parse");
         let related = &deposit.metadata.related_identifiers[0];

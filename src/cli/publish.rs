@@ -5,6 +5,7 @@ use crate::{
     session::Session,
 };
 use clap::Args;
+use nonempty::NonEmpty;
 use std::{error::Error, path::PathBuf};
 
 #[derive(Args, Debug)]
@@ -12,9 +13,8 @@ pub struct PublishArgs {
     #[command(flatten)]
     pub metadata_path: MetadataPathArg,
 
-    // TODO: Also as NonEmpty (or NonEmptyVec from non_empty_vec?)
     /// The path(s) to the file(s) to upload.
-    #[arg(long, short, required = true)]
+    #[arg(long, short, required = true, num_args = 1..)]
     pub files: Vec<PathBuf>,
 
     #[command(flatten)]
@@ -62,7 +62,9 @@ pub fn publish(
         session.create_deposit(metadata)?;
     }
 
-    session.add_files(&args.files)?.update_deposit(metadata)?;
+    let files =
+        NonEmpty::from_vec(args.files.clone()).ok_or("At least one file must be provided.")?;
+    session.add_files(&files)?.update_deposit(metadata)?;
 
     if !draft {
         session.publish_deposit()?;
