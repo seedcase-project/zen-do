@@ -85,8 +85,10 @@ pub struct Metadata {
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
     pub zendo_id: ZendoId,
 
-    // Open licenses for the deposit
-    pub license: OpenLicense,
+    /// Open license for the deposit. Currently only supports MIT, Apache, and CC
+    /// licenses.
+    #[toml_example(default = "cc-by-4.0")]
+    pub license: SupportedOpenLicense,
 
     // TODO: Don't allow empty vec, NonEmptyVec?
     /// The creators of the deposit.
@@ -232,9 +234,10 @@ impl UploadType {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
-pub enum OpenLicense {
+pub enum SupportedOpenLicense {
     #[serde(rename = "cc-zero")]
     CcZero,
+    #[default]
     #[serde(rename = "cc-by-4.0")]
     CcBy4_0,
     #[serde(rename = "cc-by-sa-4.0")]
@@ -243,15 +246,14 @@ pub enum OpenLicense {
     CcByNc4_0,
     #[serde(rename = "cc-by-nc-sa-4.0")]
     CcByNcSa4_0,
-    #[default]
     #[serde(rename = "mit")]
     Mit,
     #[serde(rename = "apache-2.0")]
     Apache2_0,
 }
 
-// Implements method to convert OpenLicense type to str
-impl OpenLicense {
+// Implements method to convert SupportedOpenLicense type to str
+impl SupportedOpenLicense {
     #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {

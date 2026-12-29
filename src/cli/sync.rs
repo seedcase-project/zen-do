@@ -42,7 +42,7 @@ mod tests {
     // To import all code from above in this file.
     use super::*;
     use crate::metadata::{
-        EXAMPLE_METADATA, Metadata, OpenLicense, RelatedIdentifierRelation, UploadType,
+        EXAMPLE_METADATA, Metadata, RelatedIdentifierRelation, SupportedOpenLicense, UploadType,
     };
     use crate::sync::{
         CffAuthor, CffIdentifier, CffIdentifierType, CffWorkType, CitationCff, FormatFileName,
@@ -407,7 +407,7 @@ resource_type = "test"
         let zenodo_json = ZenodoJson {
             title: "Zenodo JSON Test Project".into(),
             version: Some("0.0.1".into()),
-            license: OpenLicense::Mit.as_str().to_string(),
+            license: SupportedOpenLicense::Mit.as_str().to_string(),
             upload_type: UploadType::Poster.as_str().to_string(),
             description: "Zenodo JSON Test description".into(),
             creators: vec![JsonCreator {
