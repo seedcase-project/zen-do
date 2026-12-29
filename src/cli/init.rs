@@ -18,8 +18,8 @@ pub struct InitArgs {
 ///
 /// # Errors
 ///
-/// Errors when writing to file, such as if there is a problem with the file
-/// itself or where it will be saved.
+/// Errors when writing to file, such as if there is a problem with the file itself
+/// or where it will be saved.
 pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
     // makes any relative path explicit
     let path = std::fs::canonicalize(&args.path)?;

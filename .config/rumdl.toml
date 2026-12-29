@@ -10,6 +10,7 @@ exclude = [
   # URLs get mangled if running rumdl on this file
   "**/_badges.qmd",
 ]
+include = ["**/*.md", "**/*.qmd", "**/*.rs"]
 
 # List style: `-`
 [MD004]

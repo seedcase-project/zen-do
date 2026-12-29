@@ -134,8 +134,8 @@ pub struct RelatedIdentifier {
     /// The value of the identifier (meaning, the identifier itself).
     pub identifier: String,
 
-    /// The relationship between the deposit and the other piece of work
-    /// identified by the identifier.
+    /// The relationship between the deposit and the other piece of work identified by
+    /// the identifier.
     pub relation: RelatedIdentifierRelation,
 
     // TODO: Create a ResourceType enum.
@@ -276,8 +276,8 @@ impl TryFrom<RelatedIdentifierCheck> for RelatedIdentifier {
 ///
 /// # Errors
 ///
-/// Outputs a `Box` containing an error if the file couldn't be read correctly
-/// or if the TOML couldn't be parsed, including if it contains unknown fields.
+/// Outputs a `Box` containing an error if the file couldn't be read correctly or if
+/// the TOML couldn't be parsed, including if it contains unknown fields.
 pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
     // `&Path` is a borrowed immutable reference to a file on the system.
 
@@ -295,8 +295,8 @@ pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
 ///
 /// # Errors
 ///
-/// Errors when writing to file, such as if there is a problem with the file
-/// itself or where it will be saved.
+/// Errors when writing to file, such as if there is a problem with the file itself
+/// or where it will be saved.
 #[doc(hidden)]
 pub fn write_metadata_example(path: &Path) -> Result<(), Box<dyn Error>> {
     let toml_str = Metadata::toml_example();

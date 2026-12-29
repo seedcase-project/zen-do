@@ -63,13 +63,13 @@ pub struct ConfirmPublishArgs {
 
 /// Returns whether publication is authorized, prompting if needed.
 ///
-/// `--draft` skips the prompt and returns `false` even if `--yes` is set.
-/// Otherwise `--yes` authorizes publication without prompting.
+/// `--draft` skips the prompt and returns `false` even if `--yes` is set. Otherwise
+/// `--yes` authorizes publication without prompting.
 ///
 /// # Errors
 ///
-/// Returns an error if reading the metadata, flushing stdout, or reading the
-/// reply fails.
+/// Returns an error if reading the metadata, flushing stdout, or reading the reply
+/// fails.
 pub fn confirm_publish(args: ConfirmPublishArgs) -> Result<bool, Box<dyn Error>> {
     let ConfirmPublishArgs {
         action,

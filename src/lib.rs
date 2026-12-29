@@ -1,8 +1,8 @@
 //! Manage [Zenodo](https://zenodo.org/) deposits from the command line or Rust.
 //!
 //! zen-do reads deposit metadata from `.zenodo.toml` so you can version it
-//! alongside the files you publish. This crate provides the library behind
-//! the `zen-do` command-line tool.
+//! alongside the files you publish. This crate provides the library behind the
+//! `zen-do` command-line tool.
 //!
 //! To work with a deposit on Zenodo or its sandbox, use
 //! [`session::create_session`]. For command-line workflows, see the
