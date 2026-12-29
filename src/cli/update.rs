@@ -26,14 +26,14 @@ pub struct UpdateArgs {
 /// Replaces the metadata of a previously published deposit.
 ///
 /// Saves the metadata to a draft. With `--draft` it stops there; otherwise,
-/// `args.yes.yes` must be set by `--yes` or by confirmation before calling
-/// this function. Returns the message to print to stdout.
+/// `args.yes.yes` must be set by `--yes` or by confirmation before calling this
+/// function. Returns the message to print to stdout.
 ///
 /// # Errors
 ///
-/// Errors if neither `--draft` nor confirmation is set, if the metadata
-/// cannot be read or its Zendo ID does not match the session, if the deposit
-/// is missing, unpublished, or in an error state, or if a Zenodo request fails.
+/// Errors if neither `--draft` nor confirmation is set, if the metadata cannot be
+/// read or its Zendo ID does not match the session, if the deposit is missing,
+/// unpublished, or in an error state, or if a Zenodo request fails.
 pub fn update(mut session: Session, args: &UpdateArgs) -> Result<String, Box<dyn Error>> {
     if !args.draft.draft && !args.yes.yes {
         return Err("Confirm publication or use `--draft` to save without publishing.".into());
