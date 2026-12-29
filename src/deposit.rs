@@ -6,9 +6,9 @@ use crate::metadata::ZendoId;
 // include them later.
 /// A deposit as returned by the Zenodo API.
 ///
-/// Only holds the fields zen-do uses. Any other fields in the response from
-/// Zenodo are ignored when deserialising.
-#[derive(Debug, Deserialize, Serialize)]
+/// Only holds the fields zen-do uses. Any other fields in the response from Zenodo
+/// are ignored when deserialising.
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct Deposit {
     /// Deposit identifier.
     pub id: u64,
@@ -19,8 +19,7 @@ pub struct Deposit {
     /// State of the deposit.
     pub state: DepositState,
 
-    /// Submission status. True if the deposit has been published. False
-    /// otherwise.
+    /// Submission status. True if the deposit has been published. False otherwise.
     pub submitted: bool,
 
     /// Vector of deposit files.
@@ -34,7 +33,7 @@ pub struct Deposit {
 }
 
 /// A file attached to a deposit on Zenodo.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]
 pub struct DepositFile {
     /// Deposition file identifier.
     pub id: String,
@@ -45,10 +44,10 @@ pub struct DepositFile {
 
 /// The deposit metadata as returned by Zenodo.
 ///
-/// Not the same as `metadata::Metadata`, which holds what the user writes in
-/// the `.zenodo.toml`. Fields are optional here because deposits that weren't
-/// made by zen-do might not have them (e.g., empty drafts).
-#[derive(Debug, Deserialize, Serialize)]
+/// Not the same as `metadata::Metadata`, which holds what the user writes in the
+/// `.zenodo.toml`. Fields are optional here because deposits that weren't made by
+/// zen-do might not have them (e.g., empty drafts).
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct DepositMetadata {
     /// Title of the deposit.
     pub title: Option<String>,
@@ -61,12 +60,12 @@ pub struct DepositMetadata {
     pub related_identifiers: Vec<DepositRelatedIdentifier>,
 }
 
-/// An identifier that links the deposit to another piece of work, e.g., a paper
-/// or another deposit.
+/// An identifier that links the deposit to another piece of work, e.g., a paper or
+/// another deposit.
 ///
-/// Kept separate from `metadata::RelatedIdentifier`, which rejects the
-/// `urn:zendo:` identifier that is stored here on Zenodo.
-#[derive(Debug, Deserialize, Serialize)]
+/// Kept separate from `metadata::RelatedIdentifier`, which rejects the `urn:zendo:`
+/// identifier that is stored here on Zenodo.
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct DepositRelatedIdentifier {
     /// Persistent identifier.
     pub identifier: String,
@@ -86,22 +85,24 @@ pub enum DepositState {
 }
 
 /// Links Zenodo includes with a deposit. Only keeping the ones zen-do needs.
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct DepositLinks {
+    /// URL of the deposit or record in the Zenodo web interface.
+    pub html: Option<String>,
+
     /// URL to upload files to.
     pub bucket: Option<String>,
 
-    /// URL of the newest draft of the deposit. Used after a new version has
-    /// been created, because the Zenodo response returns the old version,
-    /// not the new draft.
+    /// URL of the newest draft of the deposit. Used after a new version has been
+    /// created, because the Zenodo response returns the old version, not the new draft.
     pub latest_draft: Option<String>,
 }
 
 impl Deposit {
     /// Whether the deposit is identified by the given Zendo ID.
     ///
-    /// This is the case if one of the related identifiers has both the Zendo
-    /// ID's URN and the relation `isIdenticalTo`.
+    /// This is the case if one of the related identifiers has both the Zendo ID's URN
+    /// and the relation `isIdenticalTo`.
     pub(crate) fn has_zendo_id(&self, zendo_id: &ZendoId) -> bool {
         let urn = zendo_id.to_urn();
 
@@ -154,7 +155,7 @@ mod tests {
     }"#;
 
     #[test]
-    fn test_parse_draft() {
+    fn parse_draft() {
         let deposit: Deposit =
             serde_json::from_str(DRAFT_DEPOSIT).expect("draft deposit should parse");
 
@@ -169,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_published() {
+    fn parse_published() {
         let deposit: Deposit =
             serde_json::from_str(PUBLISHED_DEPOSIT).expect("published deposit should parse");
         let related = &deposit.metadata.related_identifiers[0];

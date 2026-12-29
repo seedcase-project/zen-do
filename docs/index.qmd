@@ -60,8 +60,8 @@ details about the design:
 - [How-to guide](/docs/guide/index.qmd): The guide section provides a
   step-by-step introduction to zen-do, including installing the CLI and using
   it.
-- [Reference](/docs/reference/index.qmd): The reference section contains
-  detailed information about zen-do's CLI and its Rust library.
+- [Reference](https://docs.rs/zen-do/latest/zen_do/) (on docs.rs): The reference
+  section contains detailed information about zen-do's CLI and its Rust library.
 - [Design](/docs/design/index.qmd): The design section describes the
   architecture and interface of zen-do, the requirements, use-cases, and [C4
   model](https://c4model.com/) diagrams.
