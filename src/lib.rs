@@ -4,12 +4,6 @@
 //! alongside the files you publish. This crate provides the library behind
 //! the `zen-do` command-line tool.
 //!
-//! ## Example: Sync `CITATION.cff`
-//!
-//! Run this from a project directory with a `.zenodo.toml` to update
-//! `CITATION.cff` without contacting Zenodo.
-//!
-//!
 //! To work with a deposit on Zenodo or its sandbox, use
 //! [`session::create_session`]. For command-line workflows, see the
 //! [user guide](https://zen-do.seedcase-project.org/docs/guide).
