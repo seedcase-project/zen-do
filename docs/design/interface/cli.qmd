@@ -74,7 +74,7 @@ to keep synchronized with the `.zenodo.toml` file, including:
 
 - {{< var done >}} `.zenodo.json`: This is the file format that Zenodo looks for
   in their existing [GitHub release to record
-  integration](https://help.zenodo.org/docs/github/describe-software/). Both the
+  integration](https://help.zenodo.org/docs/vcs/describe-software/). Both the
   JSON and TOML formats are equivalent in content.
 - {{< var done >}} `CITATION.cff`: GitHub uses this file to [display the
   citation](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-citation-files)

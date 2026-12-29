@@ -46,6 +46,7 @@ check-spelling:
 check-urls:
     # Ignore pre-commit.ci and GitHub URLs, since they are often block "bot" requests
     lychee . \
+      --root-dir "$(pwd)" \
       --verbose \
       --exclude 'pre-commit\.ci' \
       --exclude 'github\.com' \
