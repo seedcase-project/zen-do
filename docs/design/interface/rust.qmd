@@ -303,7 +303,7 @@ flowchart TD
 The signature is:
 
 ```rust
-pub fn update(mut session: Session, args: UpdateArgs) -> Result<String, Error>
+pub fn update(mut session: Session, args: &UpdateArgs) -> Result<String, Error>
 ```
 
 `update()` requires a previously published record. It saves the metadata to a
@@ -383,7 +383,7 @@ flowchart TD
 
 This section describes the non-CLI library interface, which the CLI functions
 use internally use. They are higher-level descriptions, mainly here to provide
-function signatures as well as some reasons for their design (r).
+function signatures as well as some reasons for their design.
 
 ### `ToFormats` {#lib-toformats}
 
