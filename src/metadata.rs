@@ -9,7 +9,7 @@ use toml_example::TomlExample;
 
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
-upload_type = "random"
+upload_type = "other"
 
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
@@ -77,9 +77,8 @@ pub struct Metadata {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
 
-    // TODO: Create an UploadType enum.
     /// The type of the deposit.
-    pub upload_type: String,
+    pub upload_type: UploadType,
 
     /// This is a required ID for zen-do.
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
@@ -188,6 +187,46 @@ pub enum RelatedIdentifierRelation {
     Obsoletes,
 }
 
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum UploadType {
+    #[default]
+    Publication,
+    Poster,
+    Presentation,
+    Dataset,
+    Image,
+    Video,
+    Software,
+    Lesson,
+    Physicalobject,
+    Model,
+    Workflow,
+    Event,
+    Other,
+}
+
+impl UploadType {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Publication => "publication",
+            Self::Poster => "poster",
+            Self::Presentation => "presentation",
+            Self::Dataset => "dataset",
+            Self::Image => "image",
+            Self::Video => "video",
+            Self::Software => "software",
+            Self::Lesson => "lesson",
+            Self::Physicalobject => "physicalobject",
+            Self::Model => "model",
+            Self::Workflow => "workflow",
+            Self::Event => "event",
+            Self::Other => "other",
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RelatedIdentifierCheck {
@@ -271,7 +310,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_example() {
+    fn parse_example() {
         let metadata: Result<Metadata, _> = toml::from_str(EXAMPLE_METADATA);
         // Uncomment to debug during testing.
         // println!("{:?}", metadata);
@@ -287,13 +326,13 @@ mod tests {
     }
 
     #[test]
-    fn test_rejects_unknown_top_level_field() {
+    fn rejects_unknown_top_level_field() {
         let input = format!("versions = \"1.0.0\"\n{EXAMPLE_METADATA}");
         assert_unknown_field_rejected(&input, "versions");
     }
 
     #[test]
-    fn test_rejects_unknown_creator_field() {
+    fn rejects_unknown_creator_field() {
         let input = EXAMPLE_METADATA.replacen(
             "[[creators]]",
             "[[creators]]\naffiliations = \"University\"",
@@ -303,13 +342,13 @@ mod tests {
     }
 
     #[test]
-    fn test_rejects_unknown_related_identifier_field() {
+    fn rejects_unknown_related_identifier_field() {
         let input = format!("{EXAMPLE_METADATA}\nschemes = \"doi\"");
         assert_unknown_field_rejected(&input, "schemes");
     }
 
     #[test]
-    fn test_reading_metadata() {
+    fn reading_metadata() {
         // TODO: Refactor to write to memory representation of writing, not
         // actual writing (less I/O in tests)?
         use std::io::Write;
@@ -327,7 +366,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_zendo_id() {
+    fn get_zendo_id() {
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
 
@@ -335,7 +374,7 @@ mod tests {
             &metadata_path,
             r#"
         title = ""
-        upload_type = ""
+        upload_type = "poster"
         zendo_id = "my-org:my-project"
         creators = []
         description = ""
@@ -352,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn test_zendo_id_character_space() {
+    fn zendo_id_character_space() {
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
 
@@ -372,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn test_user_manually_setting_zendo_urn_related_identifier() {
+    fn user_manually_setting_zendo_urn_related_identifier() {
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
 
