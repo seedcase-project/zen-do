@@ -7,7 +7,7 @@ order: 2
 
 The `.zenodo.toml` file contains metadata about a deposit on Zenodo. Other
 metadata files can also describe deposits, such as
-[`.zenodo.json`](https://help.zenodo.org/docs/github/describe-software/zenodo-json/),
+[`.zenodo.json`](https://help.zenodo.org/docs/vcs/describe-software/zenodo-json/),
 or contain similar metadata about a project alongside other information, such as
 [`CITATION.cff`](https://citation-file-format.github.io/) or
 [`pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/).
@@ -18,7 +18,7 @@ supported or planned to be supported:
 
   | Status                | Format                                                                                      | `--to` value       |
   | --------------------- | ------------------------------------------------------------------------------------------- | ------------------ |
-  | {{< var done >}}      | [`.zenodo.json`](https://help.zenodo.org/docs/github/describe-software/zenodo-json/)        | `zenodo-json`      |
+  | {{< var done >}}      | [`.zenodo.json`](https://help.zenodo.org/docs/vcs/describe-software/zenodo-json/)           | `zenodo-json`      |
   | {{< var done >}}      | [`CITATION.cff`](https://citation-file-format.github.io/)                                   | `citation-cff`     |
   | {{< var planned >}}   | [`_quarto.yml`](https://quarto.org/docs/projects/quarto-projects.html#project-metadata)     | `quarto-yml`       |
   | {{< var planned >}}   | [`pyproject.toml`](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)   | `pyproject-toml`   |
