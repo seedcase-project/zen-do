@@ -159,7 +159,7 @@ impl Session {
         self.deposit = Some(draft);
         Ok(self)
     }
-  
+
     /// Creates a new draft deposit with existing metadata.
     ///
     /// This function doesn't check if there is already a deposit with the given
