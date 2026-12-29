@@ -138,7 +138,8 @@ fn main() -> ExitCode {
                 }
                 Ok(yes) => {
                     args.yes.yes = yes;
-                    create_session(&args.metadata_path.metadata_path, sandbox)
+                    read_metadata(&args.metadata_path.metadata_path)
+                        .and_then(|metadata| create_session(Some(&metadata), sandbox))
                         .and_then(|session| update(session, args))
                 }
                 Err(err) => Err(err),
