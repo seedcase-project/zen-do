@@ -43,6 +43,8 @@ docs/.quarto/
 *.ipynb
 *.quarto_ipynb
 **/*.quarto_ipynb
+*_files
+site_libs/
 
 # Build conda packages
 output/

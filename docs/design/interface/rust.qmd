@@ -30,8 +30,9 @@ design diagrams assume that the error will contain the correct message and be
 send to `stderr`. So arrows and boxes are not included for errors to simplify
 the diagrams.
 
-The `init` CLI command isn't shown here as it is a very simple command to create
-a `.zenodo.toml` file with empty `Metadata` fields.
+The `init` and `set-version` CLI commands aren't shown here as they are very
+simple commands. The `init` command makes an empty `.zenodo.toml` and
+`set-version` updates the `version` field in `.zenodo.toml`.
 
 ### {{< var done >}} `discard()` {#cli-discard}
 
@@ -182,6 +183,11 @@ the `Session` input. While `is_draft()` is a `bool`, in the `true` case we
 output an error to `stderr` since we don't want to modify a deposit that is in
 the draft state.
 
+`confirm_publish()` is a helper function that sends a prompt to the user via
+stdout to confirm publishing. It is used outside of `publish()` so that it
+doesn't require any interactivity and makes testing easier. Instead, it is used
+within `main()` where the CLI args are parsed and processed.
+
 ```{mermaid}
 %%| label: fig-publish-cli
 %%| fig-cap: "The flow of input and output through the `publish()` CLI function."
@@ -263,6 +269,12 @@ flowchart TD
 
 ### {{< var wip >}} `sync()` {#cli-sync}
 
+The signature is:
+
+```rust
+pub fn sync(args: &SyncArgs) -> Result<(), Error>
+```
+
 Because of the wide variety of potential output formats, the internals of this
 function need to be flexible to adding new formats. It makes heavy use of traits
 and generics in `impl` methods in Rust to keep a simple flow. Methods of the
@@ -314,6 +326,11 @@ record unchanged.
 
 `create_session()` is used outside of `update()` in `main()`, as it passes
 `Session` to it to make it easier to test `update()`.
+
+`confirm_publish()` is a helper function that sends a prompt to the user via
+stdout to confirm publishing. It is used outside of `update()` so that it
+doesn't require any interactivity and makes testing easier. Instead, it is used
+within `main()` where the CLI args are parsed and processed.
 
 ```{mermaid}
 %%| label: fig-update-cli
@@ -502,13 +519,23 @@ flowchart TD
 The signature is:
 
 ```rust
-pub fn confirm_publish(yes: bool) -> bool
+pub fn confirm_publish(args: ConfirmPublishArgs) -> io:Result<bool>
 ```
 
-A simple helper function to print a message confirming whether the Zenodo
-deposit should be published. The value of `yes` comes from the `--yes` CLI
-option and will only be the output if `yes` is given via the `--yes` flag (e.g.
-is `true`).
+A simple helper function to print a message and prompting the user to confirm
+whether the Zenodo deposit should be published. The use of the `yes` value is to
+allow passing the `--yes` CLI option in, e.g. continuous release workflows. When
+`yes` is used, it essentially directly returns a `true` bool. Otherwise, if
+`--yes` is not used, `confirm_publish()` prompts the user for a "yes" or "no"
+response, which will be output those as a `true` (yes) or `false` (no) bool.
+
+The `ConfirmPublishArgs` struct contains almost all the args as in the args for
+`update()` and `publish()`, i.e. `draft`, `metadata_path`, `sandbox`. It also
+has some additional fields to customise the prompt message.
+
+Because this function has interactivity, e.g. printing to stdout for prompting,
+it is only used within `main()` after parsing the CLI args. It passes its output
+to other functions like `update()` and `publish()`.
 
 ### `create_session()` {#lib-create-session}
 
@@ -597,8 +624,10 @@ field.
 The signature is:
 
 ```rust
+use nonempty::NonEmpty;
+
 impl Session {
-    pub fn add_files(&mut self, files: NonEmptyVec<&Path>) -> Result<&mut Self, Error>
+    pub fn add_files(&mut self, files: NonEmpty<&Path>) -> Result<&mut Self, Error>
 }
 ```
 

@@ -1,8 +1,41 @@
-use crate::deposit::DepositState;
-use crate::session::Session;
+use crate::deposit::Deposit;
+use crate::metadata::read_metadata;
+use crate::session::zenodo_host;
 use clap::Args;
 use std::error::Error;
+use std::io::{self, Write};
 use std::path::PathBuf;
+
+pub mod discard;
+pub mod init;
+pub mod list;
+pub mod publish;
+pub mod set_version;
+pub mod sync;
+pub mod update;
+
+#[derive(Args, Debug)]
+pub struct DraftArg {
+    /// Whether to save the deposit as a draft without publishing it.
+    #[arg(long, short, default_value_t = false)]
+    pub draft: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct YesArg {
+    /// Publish without prompting, unless `--draft` is set.
+    #[arg(long)]
+    pub yes: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct GetArgs {
+    #[command(flatten)]
+    pub metadata_path: MetadataPathArg,
+
+    #[command(flatten)]
+    pub sandbox: SandboxArg,
+}
 
 #[derive(Args, Debug)]
 pub struct SandboxArg {
@@ -18,146 +51,116 @@ pub struct MetadataPathArg {
     pub metadata_path: PathBuf,
 }
 
-#[derive(Args, Debug)]
-pub struct DiscardArgs {
-    #[command(flatten)]
-    pub metadata_path: MetadataPathArg,
-
-    #[command(flatten)]
-    pub sandbox: SandboxArg,
+/// Inputs for confirming publication before contacting Zenodo.
+pub struct ConfirmPublishArgs {
+    /// The start of the prompt, e.g. "Publish" or "Update and publish metadata for".
+    pub action: String,
+    pub metadata_path: PathBuf,
+    pub sandbox: bool,
+    pub draft: bool,
+    pub yes: bool,
 }
 
-/// Discards the deposit in the session.
+/// Returns whether publication is authorized, prompting if needed.
+///
+/// `--draft` skips the prompt and returns `false` even if `--yes` is set.
+/// Otherwise `--yes` authorizes publication without prompting.
 ///
 /// # Errors
 ///
-/// Errors if the deposit is in an error state or if the discard request fails.
-pub fn discard(mut session: Session) -> Result<String, Box<dyn Error>> {
-    let Some(deposit_state) = session
-        .deposit
-        .as_ref()
-        .map(|deposit| deposit.state.clone())
-    else {
-        return Ok(format!(
-            "No deposit found with zen-do ID {}, nothing to discard.",
-            session.zendo_id.as_ref().map_or("N/A", |id| id.as_str())
-        ));
-    };
-
-    if deposit_state == DepositState::Error {
-        return Err("Deposit is in an error state and cannot be discarded.".into());
+/// Returns an error if reading the metadata, flushing stdout, or reading the
+/// reply fails.
+pub fn confirm_publish(args: ConfirmPublishArgs) -> Result<bool, Box<dyn Error>> {
+    let ConfirmPublishArgs {
+        action,
+        metadata_path,
+        sandbox,
+        draft,
+        yes,
+    } = args;
+    if draft {
+        return Ok(false);
+    }
+    if yes {
+        return Ok(true);
     }
 
-    if !session.is_draft() {
-        return Ok("Deposit is not a draft and cannot be discarded.".into());
-    }
+    let zendo_id = read_metadata(&metadata_path)?.zendo_id;
+    let environment = if sandbox { "Zenodo sandbox" } else { "Zenodo" };
+    print!(
+        "{action} {environment} deposit with Zendo ID '{}'? [y/N] ",
+        zendo_id.as_str()
+    );
+    io::stdout().flush()?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    let answer = answer.trim();
+    Ok(answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes"))
+}
 
-    session.discard_deposit()?;
-
-    let message = match deposit_state {
-        DepositState::InProgress => {
-            "Discarded draft changes. The published record is unchanged.".into()
-        }
-        DepositState::Unsubmitted => "Deleted unpublished draft.".into(),
-        _ => format!("Discarded deposit with unexpected state {deposit_state:?}."),
-    };
-    Ok(message)
+fn get_deposit_page_url(deposit: Deposit, sandbox: bool, draft: bool) -> String {
+    deposit.links.html.unwrap_or_else(|| {
+        let host = zenodo_host(sandbox);
+        let page = if draft { "deposit" } else { "records" };
+        format!("https://{host}/{page}/{}", deposit.id)
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_utils::{create_test_deposit, create_test_session, mock_discard};
-    use httpmock::MockServer;
+    use crate::deposit::DepositState;
+    use crate::test_utils::create_test_deposit;
 
     #[test]
-    fn discard_deletes_draft_changes() {
-        let server = MockServer::start();
-        let session = create_test_session(
-            &server,
-            Some(create_test_deposit(DepositState::InProgress, true)),
-        );
-        let mock_discard = mock_discard(&server, None);
-
-        let message = discard(session).unwrap();
-
-        mock_discard.assert();
-        assert!(message.contains("Discarded draft changes"));
+    fn confirm_publish_skips_prompt_for_draft_and_yes() {
+        let dir = tempfile::tempdir().unwrap();
+        let metadata_path = dir.path().join(".zenodo.toml");
+        let confirm = |draft, yes| {
+            confirm_publish(ConfirmPublishArgs {
+                action: "Publish".into(),
+                metadata_path: metadata_path.clone(),
+                sandbox: true,
+                draft,
+                yes,
+            })
+            .unwrap()
+        };
+        assert!(!confirm(true, false));
+        assert!(!confirm(true, true));
+        assert!(confirm(false, true));
     }
 
     #[test]
-    fn discard_deletes_unpublished_draft() {
-        let server = MockServer::start();
-        let session = create_test_session(
-            &server,
-            Some(create_test_deposit(DepositState::Unsubmitted, false)),
-        );
-        let mock_discard = mock_discard(&server, None);
+    fn confirm_publish_rejects_both_draft_yes_as_false_before_prompting() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), "title = [").unwrap();
 
-        let message = discard(session).unwrap();
+        let error = confirm_publish(ConfirmPublishArgs {
+            action: "Publish".into(),
+            metadata_path: file.path().to_path_buf(),
+            sandbox: true,
+            draft: false,
+            yes: false,
+        })
+        .expect_err("false draft and yes used, should fail before prompting");
 
-        mock_discard.assert();
-        assert!(message.contains("Deleted unpublished draft"));
+        assert!(error.is::<toml::de::Error>());
     }
 
     #[test]
-    fn discard_takes_no_action_if_deposit_not_found() {
-        let server = MockServer::start();
-        let session = create_test_session(&server, None);
-        let mock_discard = mock_discard(&server, None);
-
-        let message = discard(session).unwrap();
-
-        mock_discard.assert_calls(0);
+    fn get_deposit_page_url_falls_back_when_the_html_link_is_missing() {
         assert_eq!(
-            message,
-            "No deposit found with zen-do ID test:test-project:test, nothing to discard."
+            get_deposit_page_url(create_test_deposit(DepositState::Done, true), false, false),
+            "https://zenodo.org/records/1"
         );
-    }
-
-    #[test]
-    fn discard_takes_no_action_if_deposit_not_draft() {
-        let server = MockServer::start();
-        let session =
-            create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
-        let mock_discard = mock_discard(&server, None);
-
-        let message = discard(session).unwrap();
-
-        mock_discard.assert_calls(0);
-        assert_eq!(message, "Deposit is not a draft and cannot be discarded.");
-    }
-
-    #[test]
-    fn discard_errors_if_deposit_in_error_state() {
-        let server = MockServer::start();
-        let session = create_test_session(
-            &server,
-            Some(create_test_deposit(DepositState::Error, false)),
-        );
-        let mock_discard = mock_discard(&server, None);
-
-        let error = discard(session).unwrap_err();
-
-        mock_discard.assert_calls(0);
         assert_eq!(
-            error.to_string(),
-            "Deposit is in an error state and cannot be discarded."
+            get_deposit_page_url(
+                create_test_deposit(DepositState::InProgress, true),
+                true,
+                true,
+            ),
+            "https://sandbox.zenodo.org/deposit/1"
         );
-    }
-
-    #[test]
-    fn discard_errors_if_request_fails() {
-        let server = MockServer::start();
-        let session = create_test_session(
-            &server,
-            Some(create_test_deposit(DepositState::Unsubmitted, false)),
-        );
-        let mock_discard = mock_discard(&server, Some(500));
-
-        let error = discard(session).unwrap_err();
-
-        mock_discard.assert();
-        assert!(error.to_string().contains("500"));
     }
 }

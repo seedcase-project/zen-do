@@ -54,6 +54,18 @@ pull request title to follow that format. That's because we use squash merges
 when merging pull requests, so all other commits in the pull request will be
 squashed into one commit.
 
+## Adding tests
+
+Rust has two formal ways of testing: unit testing and integration testing. Unit
+tests are done within the same `.rs` file within `src/` as the code they test.
+Integration testing happens in `tests/` folder. We write integration tests for
+two different interfaces, the CLI and the library. Because many CLI commands
+send requests to Zenodo and because we want to test directly against the [Zenodo
+sandbox](https://sandbox.zenodo.org) API, we only run the CLI tests (that
+interact with the API) manually and infrequently. To keep things cleanly
+separated, we test the CLI commands in `tests/cli-*.rs` files and test the
+library in `tests/lib-*.rs`.
+
 ## :file_folder: Explanation of files and folders
 
 This is a brief description of some of the files in this repository.

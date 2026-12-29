@@ -1,9 +1,12 @@
 use crate::deposit::{
     Deposit, DepositLinks, DepositMetadata, DepositRelatedIdentifier, DepositState,
 };
-use crate::metadata::{Creator, Metadata, ZendoId};
+use crate::metadata::{Creator, Metadata, UploadType, ZendoId};
+use crate::metadata::{RelatedIdentifier, RelatedIdentifierRelation};
 use crate::session::Session;
 use httpmock::{Method, Mock, MockServer};
+use std::fs;
+use std::path::{Path, PathBuf};
 
 pub(crate) fn create_test_zendo_id() -> ZendoId {
     ZendoId::try_from("test:test-project:test".to_string()).unwrap()
@@ -21,7 +24,7 @@ pub(crate) fn create_test_metadata() -> Metadata {
     Metadata {
         title: "Title".into(),
         version: Some("1.2.0".into()),
-        upload_type: "poster".into(),
+        upload_type: UploadType::Poster,
         zendo_id: create_test_zendo_id(),
         creators: vec![Creator {
             name: "Jane Doe".into(),
@@ -53,6 +56,7 @@ pub(crate) fn create_test_deposit(state: DepositState, submitted: bool) -> Depos
         files: vec![],
         metadata: create_test_deposit_metadata(),
         links: DepositLinks {
+            html: None,
             bucket: None,
             latest_draft: None,
         },
@@ -66,4 +70,57 @@ pub(crate) fn mock_discard(server: &MockServer, error_code: Option<u16>) -> Mock
             .header("authorization", "Bearer test-token");
         then.status(error_code.unwrap_or(204));
     })
+}
+
+pub(crate) fn create_test_zenodo_toml(temp_dir: &Path) -> (PathBuf, Metadata) {
+    let metadata_path = temp_dir.join(".zenodo.toml");
+
+    let metadata = Metadata {
+        title: "Test Project".into(),
+        version: None,
+        upload_type: UploadType::Dataset,
+        zendo_id: ZendoId::try_from("test:test-project:book".to_string()).unwrap(),
+        description: "Testing a thing".into(),
+        creators: vec![Creator {
+            name: "Test Middle User".into(),
+            affiliation: "Test Affiliation".into(),
+            orcid: "0000-0000-0000-0000".into(),
+        }],
+        related_identifiers: vec![
+            RelatedIdentifier {
+                identifier: "abcd123".into(),
+                relation: RelatedIdentifierRelation::IsIdenticalTo,
+                resource_type: "book".into(),
+                scheme: None,
+            },
+            RelatedIdentifier {
+                identifier: "10.1000/111".into(),
+                relation: RelatedIdentifierRelation::IsIdenticalTo,
+                resource_type: "book".into(),
+                scheme: Some("doi".into()),
+            },
+            RelatedIdentifier {
+                identifier: "https://example.com/project".into(),
+                relation: RelatedIdentifierRelation::IsIdenticalTo,
+                resource_type: "book".into(),
+                scheme: Some("url".into()),
+            },
+            RelatedIdentifier {
+                identifier: "swh:1:dir:0123456789abcdef0123456789abcdef01234567".into(),
+                relation: RelatedIdentifierRelation::IsIdenticalTo,
+                resource_type: "book".into(),
+                scheme: Some("swh".into()),
+            },
+            RelatedIdentifier {
+                identifier: "10.1000/112".into(),
+                relation: RelatedIdentifierRelation::IsDerivedFrom,
+                resource_type: "book".into(),
+                scheme: Some("doi".into()),
+            },
+        ],
+    };
+    let contents = toml::to_string_pretty(&metadata).unwrap();
+    fs::write(&metadata_path, contents).unwrap();
+
+    (metadata_path, metadata)
 }
