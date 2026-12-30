@@ -46,6 +46,7 @@ check-spelling:
 check-urls:
     # Ignore pre-commit.ci and GitHub URLs, since they are often block "bot" requests
     lychee . \
+      --root-dir "$(pwd)" \
       --verbose \
       --exclude 'pre-commit\.ci' \
       --exclude 'github\.com' \
@@ -63,13 +64,13 @@ check-cargo:
 
 # Checks formatting with rustfmt
 check-fmt:
-    cargo fmt --check -- --config-path .config/rustfmt.toml
+    cargo fmt --check
 
 # Format the code and fix issues
 format-rust:
     cargo fix --allow-dirty
     cargo clippy --fix --allow-dirty
-    cargo fmt -- --config-path .config/rustfmt.toml
+    cargo fmt
 
 # Format Markdown files
 format-md:

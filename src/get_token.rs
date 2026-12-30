@@ -6,8 +6,8 @@ const SERVICE_NAME: &str = "zen-do";
 ///
 /// # Arguments
 ///
-/// - `sandbox`: Whether to get the token for the Zenodo sandbox environment or
-///   the real API.
+/// - `sandbox`: Whether to get the token for the Zenodo sandbox environment or the
+///   real API.
 ///
 /// # Errors
 ///

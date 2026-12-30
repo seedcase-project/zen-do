@@ -53,8 +53,7 @@ pub struct MetadataPathArg {
 
 /// Inputs for confirming publication before contacting Zenodo.
 pub struct ConfirmPublishArgs {
-    /// The start of the prompt, e.g. "Publish" or "Update and publish metadata
-    /// for".
+    /// The start of the prompt, e.g. "Publish" or "Update and publish metadata for".
     pub action: String,
     pub zendo_id: ZendoId,
     pub sandbox: bool,
@@ -64,8 +63,8 @@ pub struct ConfirmPublishArgs {
 
 /// Returns whether publication is authorized, prompting if needed.
 ///
-/// `--draft` skips the prompt and returns `false` even if `--yes` is set.
-/// Otherwise `--yes` authorizes publication without prompting.
+/// `--draft` skips the prompt and returns `false` even if `--yes` is set. Otherwise
+/// `--yes` authorizes publication without prompting.
 ///
 /// # Errors
 ///

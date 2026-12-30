@@ -18,8 +18,8 @@ pub struct InitArgs {
 ///
 /// # Errors
 ///
-/// Errors when writing to file, such as if there is a problem with the file
-/// itself or where it will be saved.
+/// Errors when writing to file, such as if there is a problem with the file itself
+/// or where it will be saved.
 pub fn init(args: &InitArgs) -> Result<(), Box<dyn Error>> {
     // makes any relative path explicit
     let path = std::fs::canonicalize(&args.path)?;
@@ -66,7 +66,8 @@ mod tests {
             .replace("<repo-name>", "zen-do")
             .replace("<output-type>", "docs")
             .replace("relation = \"\"", "relation = \"isIdenticalTo\"")
-            .replace("upload_type = \"\"", "upload_type = \"other\"");
+            .replace("upload_type = \"\"", "upload_type = \"other\"")
+            .replace("license = \"\"", "license = \"mit\"");
         std::fs::write(&metadata_path, contents).unwrap();
 
         // 3. Can read_metadata parse it?

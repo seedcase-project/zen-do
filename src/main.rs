@@ -41,23 +41,23 @@ enum Commands {
 
     /// Discards deposit draft changes.
     ///
-    /// When running `update` or `publish` with `--draft`, the changes are
-    /// left unpublished. `discard` deletes a new draft deposit or cancels
-    /// draft changes to an already published record.
+    /// When running `update` or `publish` with `--draft`, the changes are left
+    /// unpublished. `discard` deletes a new draft deposit or cancels draft changes to
+    /// an already published record.
     Discard(DiscardArgs),
 
     /// Publishes a Zenodo deposit as a record.
     ///
-    /// Creates the record if it doesn't exist. To change only the metadata,
-    /// use `update`.
+    /// Creates the record if it doesn't exist. To change only the metadata, use
+    /// `update`.
     Publish(PublishArgs),
 
     /// Replace the metadata of a previously published Zenodo deposit.
     ///
-    /// Reads `.zenodo.toml` by default. Missing required fields cause an error.
-    /// Omitted optional fields are cleared when the draft is published. The
-    /// files and DOI stay unchanged. Asks for confirmation before making
-    /// changes unless `--draft` or `--yes` is set.
+    /// Reads `.zenodo.toml` by default. Missing required fields cause an error. Omitted
+    /// optional fields are cleared when the draft is published. The files and DOI stay
+    /// unchanged. Asks for confirmation before making changes unless `--draft` or
+    /// `--yes` is set.
     Update(UpdateArgs),
 }
 

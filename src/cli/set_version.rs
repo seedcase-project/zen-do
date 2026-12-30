@@ -15,8 +15,8 @@ pub struct SetVersionArgs {
 
 /// Sets the version in an existing Zenodo TOML metadata file.
 ///
-/// Preserves other fields, comments, and formatting. The file doesn't need
-/// to contain complete deposit metadata, it just needs to be a TOML file.
+/// Preserves other fields, comments, and formatting. The file doesn't need to
+/// contain complete deposit metadata, it just needs to be a TOML file.
 ///
 /// # Arguments
 ///

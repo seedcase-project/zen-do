@@ -26,8 +26,8 @@ pub struct UpdateArgs {
 /// Replaces the metadata of a previously published deposit.
 ///
 /// Saves the metadata to a draft. With `--draft` it stops there; otherwise,
-/// `args.yes.yes` must be set by `--yes` or by confirmation before calling
-/// this function. Returns the message to print to stdout.
+/// `args.yes.yes` must be set by `--yes` or by confirmation before calling this
+/// function. Returns the message to print to stdout.
 ///
 /// # Errors
 ///

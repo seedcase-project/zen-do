@@ -20,11 +20,12 @@ pub fn zenodo_host(sandbox: bool) -> &'static str {
 /// Zenodo session.
 ///
 /// Holds everything needed to connect to Zenodo, send a request, and keep the
-/// details from the response. Used with [`reqwest`](https://docs.rs/reqwest/latest/reqwest/)
-/// to build and send requests to the Zenodo API.
+/// details from the response. Used with
+/// [`reqwest`](https://docs.rs/reqwest/latest/reqwest/) to build and send requests
+/// to the Zenodo API.
 ///
-/// Requests are synchronous because `zen-do` sends few, simple requests,
-/// so it doesn't need any `async` structures.
+/// Requests are synchronous because `zen-do` sends few, simple requests, so it
+/// doesn't need any `async` structures.
 pub struct Session {
     /// Headers sent with each request, including the authorization token.
     pub headers: header::HeaderMap,
@@ -38,8 +39,8 @@ pub struct Session {
     /// The deposit's Zendo ID. `None` if no ID was given.
     pub zendo_id: Option<ZendoId>,
 
-    /// The deposit from Zenodo. `None` if it hasn't been fetched or
-    /// wasn't found.
+    /// The deposit from Zenodo. `None` if it hasn't been fetched or wasn't found. For
+    /// drafts returned by Zenodo's search, `files` is empty.
     pub deposit: Option<Deposit>,
 }
 
@@ -49,23 +50,21 @@ impl Session {
     /// Creates a new session for sending requests to Zenodo.
     ///
     /// Sets up the authorisation header, the depositions URL, and a reusable
-    /// connection/client. If a `zendo_id` is given, it also gets the matching
-    /// deposit from Zenodo. Without a `zendo_id`, no request is sent and
-    /// `deposit` is `None`.
+    /// connection/client. If a `zendo_id` is given, it also gets the matching deposit
+    /// from Zenodo. Without a `zendo_id`, no request is sent and `deposit` is `None`.
     ///
     /// # Arguments
     ///
-    /// - `sandbox` (`bool`) - Whether to use the Zenodo sandbox or the real
-    ///   Zenodo API.
+    /// - `sandbox` (`bool`) - Whether to use the Zenodo sandbox or the real Zenodo API.
     /// - `token` (`&str`) - The Zenodo personal access token.
     /// - `zendo_id` (`Option<ZendoId>`) - The Zendo ID of the deposit, if any.
     ///
     /// # Errors
     ///
-    /// Errors if the token can't be used as a header value. If a `ZendoId` is
-    /// given, it also errors if the request to Zenodo fails, if Zenodo responds
-    /// with an error status, if the response can't be parsed as a vector of
-    /// deposits, or if more than one deposit matches the Zendo ID.
+    /// Errors if the token can't be used as a header value. If a `ZendoId` is given, it
+    /// also errors if the request to Zenodo fails, if Zenodo responds with an error
+    /// status, if the response can't be parsed as a vector of deposits, or if more than
+    /// one deposit matches the Zendo ID.
     pub fn new(
         sandbox: bool,
         token: &str,
@@ -104,8 +103,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// Returns an error if no deposit is loaded, the edit request fails, or
-    /// Zenodo returns an failed status response or a different deposit ID.
+    /// Returns an error if no deposit is loaded, the edit request fails, or Zenodo
+    /// returns an failed status response or a different deposit ID.
     pub fn as_draft(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         if self.is_draft() {
             return Ok(self);
@@ -133,13 +132,13 @@ impl Session {
 
     /// Creates an unpublished version of the current published deposit.
     ///
-    /// Stores the returned draft in `Session.deposit`. The session keeps the
-    /// original deposit if the request fails or the response is invalid.
+    /// Stores the returned draft in `Session.deposit`. The session keeps the original
+    /// deposit if the request fails or the response is unexpected.
     ///
     /// # Errors
     ///
-    /// Errors if no published deposit is loaded, the request fails, or
-    /// Zenodo does not return a new unpublished draft.
+    /// Errors if no published deposit is loaded, the request fails, or Zenodo does not
+    /// return a new unpublished draft.
     pub fn create_new_version(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         let deposit = self
             .deposit
@@ -172,15 +171,14 @@ impl Session {
 
     /// Creates a new draft deposit with existing metadata.
     ///
-    /// This function doesn't check if there is already a deposit with the given
-    /// Zendo ID on Zenodo. It assumes that if there is no deposit in the
-    /// session, this is because no deposit was found for the Zendo ID when
-    /// creating the session.
+    /// This function doesn't check if there is already a deposit with the given Zendo
+    /// ID on Zenodo. It assumes that if there is no deposit in the session, this is
+    /// because no deposit was found for the Zendo ID when creating the session.
     ///
     /// # Errors
     ///
-    /// Returns an error if a deposit is already loaded, the request fails, or
-    /// the response cannot be parsed.
+    /// Returns an error if a deposit is already loaded, the request fails, or the
+    /// response cannot be parsed.
     pub fn create_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
         if self.deposit.is_some() {
             return Err(
@@ -204,13 +202,13 @@ impl Session {
 
     /// Updates the metadata, but not the files, of the current draft on Zenodo.
     ///
-    /// The contents of the TOML file completely overwrite any changes made
-    /// through the Zenodo website/API.
+    /// The contents of the TOML file completely overwrite any changes made through the
+    /// Zenodo website/API.
     ///
     /// # Errors
     ///
-    /// Returns an error if no draft is loaded, the update request fails, or
-    /// Zenodo returns an failed status response or a different deposit ID.
+    /// Returns an error if no draft is loaded, the update request fails, or Zenodo
+    /// returns an failed status response or a different deposit ID.
     pub fn update_deposit(&mut self, metadata: &Metadata) -> Result<&mut Self, Box<dyn Error>> {
         if !self.is_draft() {
             return Err("A draft deposit is required to update its metadata.".into());
@@ -242,8 +240,8 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// Returns an error if no draft is loaded, the publish request fails, or
-    /// Zenodo returns an failed status response or a different deposit ID.
+    /// Returns an error if no draft is loaded, the publish request fails, or Zenodo
+    /// returns an failed status response or a different deposit ID.
     pub fn publish_deposit(&mut self) -> Result<(), Box<dyn Error>> {
         if !self.is_draft() {
             return Err("A draft deposit is required to publish its changes.".into());
@@ -271,26 +269,23 @@ impl Session {
 
     /// Gets the deposit on Zenodo that matches the `ZendoId`.
     ///
-    /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/)
-    /// to search for deposits (including drafts) with the `ZendoId` in their
-    /// `related_identifiers`, and keeps those where the relation is
-    /// `isIdenticalTo`. Deserialises the Zenodo JSON response to a vector
-    /// of [`Deposit`]s. If one deposit is found, the full deposit information
-    /// is fetched from Zenodo and stored in `deposit`. If none is found,
-    /// the `deposit` is `None`.
+    /// Sends a GET request using [reqwest](https://docs.rs/reqwest/latest/reqwest/) to
+    /// search for deposits (including drafts) with the `ZendoId` in their
+    /// `related_identifiers`, and keeps those where the relation is `isIdenticalTo`.
+    /// Deserialises the Zenodo JSON response to a vector of [`Deposit`]s. If one
+    /// deposit is found, the full deposit information is fetched from Zenodo and stored
+    /// in `deposit`. If none is found, the `deposit` is `None`.
     ///
-    /// If the deposit is a draft, the draft is stored.
-    /// If the deposit has been published, the published record is stored.
-    /// If the deposit has been published and there's a new draft of it, the new
-    /// draft is stored. If the deposit has been published several times,
-    /// the newest version is stored.
+    /// If the deposit is a draft, the draft is stored. If the deposit has been
+    /// published, the published record is stored. If the deposit has been published and
+    /// there's a new draft of it, the new draft is stored. If the deposit has been
+    /// published several times, the newest version is stored.
     ///
     /// # Errors
     ///
-    /// Errors if the request to Zenodo fails, if Zenodo responds with an error
-    /// status (e.g., because of a wrong token), if the response can't be
-    /// parsed as a vector of deposits, or if more than one deposit matches the
-    /// `ZendoId`.
+    /// Errors if the request to Zenodo fails, if Zenodo responds with an error status
+    /// (e.g., because of a wrong token), if the response can't be parsed as a vector of
+    /// deposits, or if more than one deposit matches the `ZendoId`.
     pub fn get_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         // See https://help.zenodo.org/guides/search/ for a guide to searching.
         let Some(zendo_id) = &self.zendo_id else {
@@ -344,8 +339,8 @@ impl Session {
 
     /// Checks whether the deposit is a draft.
     ///
-    /// Returns `true` if the deposit is in the `InProgress` or `Unsubmitted`
-    /// state, and `false` otherwise, including if the session has no deposit.
+    /// Returns `true` if the deposit is in the `InProgress` or `Unsubmitted` state, and
+    /// `false` otherwise, including if the session has no deposit.
     #[must_use]
     pub fn is_draft(&self) -> bool {
         match &self.deposit {
@@ -359,19 +354,19 @@ impl Session {
 
     /// Discards the deposit draft.
     ///
-    /// Sends a POST request to Zenodo to discard the draft. If the request
-    /// succeeds, sets `deposit` on the session to `None`.
+    /// Sends a POST request to Zenodo to discard the draft. If the request succeeds,
+    /// sets `deposit` on the session to `None`.
     ///
-    /// If the deposit has not been published, it will be deleted on Zenodo.
-    /// If the deposit has been published, any unpublished changes to it will be
-    /// discarded on Zenodo.
+    /// If the deposit has not been published, it will be deleted on Zenodo. If the
+    /// deposit has been published, any unpublished changes to it will be discarded on
+    /// Zenodo.
     ///
     /// Does nothing if no deposit is stored in the session.
     ///
     /// # Errors
     ///
-    /// Errors if the request to Zenodo fails or if Zenodo responds with an
-    /// error status.
+    /// Errors if the request to Zenodo fails or if Zenodo responds with an error
+    /// status.
     pub fn discard_deposit(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         let Some(deposit) = &self.deposit else {
             return Ok(self);
@@ -390,15 +385,14 @@ impl Session {
 
     /// Uploads one or more files to a deposit.
     ///
-    /// Sends one request per file to Zenodo, uploading them sequentially. If a
-    /// request fails, any files uploaded successfully before the failure are
-    /// retained, and no further uploads are attempted.
+    /// Sends one request per file to Zenodo, uploading them sequentially. If a request
+    /// fails, any files uploaded successfully before the failure are retained, and no
+    /// further uploads are attempted.
     ///
     /// # Errors
     ///
-    /// Returns an error if no deposit is loaded, if the deposit has been
-    /// published or has no bucket link, if a file cannot be opened, or if an
-    /// upload request fails.
+    /// Returns an error if no deposit is loaded, if the deposit has been published or
+    /// has no bucket link, if a file cannot be opened, or if an upload request fails.
     pub fn add_files(&mut self, files: &NonEmpty<PathBuf>) -> Result<&mut Self, Box<dyn Error>> {
         let deposit = self
             .deposit
@@ -438,14 +432,14 @@ impl Session {
 
     /// Deletes all files from a deposit.
     ///
-    /// Sends one request per file to Zenodo, deleting them sequentially. If a
-    /// request fails, any files deleted successfully before the failure stay
-    /// deleted, and no further deletions are attempted.
+    /// Sends one request per file to Zenodo, deleting them sequentially. If a request
+    /// fails, any files deleted successfully before the failure stay deleted, and no
+    /// further deletions are attempted.
     ///
     /// # Errors
     ///
-    /// Returns an error if no deposit is loaded, if the deposit has been
-    /// published, or if a delete request fails.
+    /// Returns an error if no deposit is loaded, if the deposit has been published, or
+    /// if a delete request fails.
     pub fn delete_files(&mut self) -> Result<&mut Self, Box<dyn Error>> {
         let deposit = self
             .deposit

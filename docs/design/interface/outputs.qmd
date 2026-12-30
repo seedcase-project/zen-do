@@ -30,7 +30,7 @@ format. Even though Zenodo uses a JSON file in its official documentation, JSON
 is not pleasant to manually edit and use, while TOML is. So being able to sync
 the metadata in `.zenodo.toml` as a source of truth to the `.zenodo.json` file
 format when connecting to Zenodo via their [GitHub
-integration](https://help.zenodo.org/docs/github/) helps to simplify setting up
+integration](https://help.zenodo.org/docs/vcs/) helps to simplify setting up
 that integration.
 
 zen-do also syncs metadata to
