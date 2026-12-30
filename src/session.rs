@@ -489,17 +489,17 @@ pub fn create_session(
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::path::Path;
 
     use super::*;
     use crate::deposit::{DepositFile, DepositLinks, DepositMetadata, DepositRelatedIdentifier};
     use crate::test_utils::{
-        create_test_deposit, create_test_deposit_metadata, create_test_metadata,
-        create_test_session, create_test_zendo_id, mock_discard,
+        TEST_BUCKET_URL, create_test_deposit, create_test_deposit_metadata, create_test_file,
+        create_test_metadata, create_test_session, create_test_zendo_id, mock_any,
+        mock_create_deposit, mock_delete_file, mock_discard, mock_new_version, mock_publish,
+        mock_update, mock_upload_file,
     };
     use httpmock::{
-        Method::{DELETE, GET, POST, PUT},
+        Method::{GET, POST},
         Mock, MockServer,
     };
     use nonempty::nonempty;
@@ -543,22 +543,6 @@ mod tests {
         })
     }
 
-    fn mock_create_deposit(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
-        let request_body = serde_json::json!({
-            "metadata": ZenodoJson::from(&create_test_metadata())
-        });
-        let response_body =
-            serde_json::to_string(&create_test_deposit(DepositState::Unsubmitted, false)).unwrap();
-
-        server.mock(|when, then| {
-            when.method(POST)
-                .path(Session::API_PATH)
-                .header("authorization", "Bearer test-token")
-                .json_body(request_body);
-            then.status(error_code.unwrap_or(201)).body(response_body);
-        })
-    }
-
     fn mock_edit(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
         let response_body =
             serde_json::to_string(&create_test_deposit(DepositState::InProgress, true)).unwrap();
@@ -569,78 +553,6 @@ mod tests {
                 .header("authorization", "Bearer test-token")
                 .body("");
             then.status(error_code.unwrap_or(201)).body(response_body);
-        })
-    }
-
-    fn mock_new_version(server: &MockServer, deposit: Deposit) -> Mock<'_> {
-        server.mock(move |when, then| {
-            when.method(POST)
-                .path(format!("{}/1/actions/newversion", Session::API_PATH))
-                .header("authorization", "Bearer test-token")
-                .body("");
-            then.status(201).json_body_obj(&deposit);
-        })
-    }
-
-    fn mock_update(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
-        let request_body = serde_json::json!({
-            "metadata": ZenodoJson::from(&create_test_metadata())
-        });
-        let response_body =
-            serde_json::to_string(&create_test_deposit(DepositState::InProgress, true)).unwrap();
-
-        server.mock(|when, then| {
-            when.method(PUT)
-                .path(format!("{}/1", Session::API_PATH))
-                .header("authorization", "Bearer test-token")
-                .json_body(request_body);
-            then.status(error_code.unwrap_or(200)).body(response_body);
-        })
-    }
-
-    fn mock_publish(server: &MockServer, error_code: Option<u16>) -> Mock<'_> {
-        let response_body =
-            serde_json::to_string(&create_test_deposit(DepositState::Done, true)).unwrap();
-
-        server.mock(|when, then| {
-            when.method(POST)
-                .path(format!("{}/1/actions/publish", Session::API_PATH))
-                .header("authorization", "Bearer test-token")
-                .body("");
-            then.status(error_code.unwrap_or(202)).body(response_body);
-        })
-    }
-
-    const TEST_BUCKET_URL: &str = "/api/files/68fe9087-7799-8734-a8a1-4f9b82baa3b0";
-
-    fn mock_upload_file(
-        server: &MockServer,
-        file_name: String,
-        file_contents: String,
-        error_code: Option<u16>,
-    ) -> Mock<'_> {
-        server.mock(|when, then| {
-            when.method(PUT)
-                .path(format!("{TEST_BUCKET_URL}/{file_name}"))
-                .header("authorization", "Bearer test-token")
-                .body(file_contents);
-            then.status(error_code.unwrap_or(201));
-        })
-    }
-
-    fn mock_delete_file(server: &MockServer, file_id: String, error_code: Option<u16>) -> Mock<'_> {
-        server.mock(|when, then| {
-            when.method(DELETE)
-                .path(format!("{}/1/files/{}", Session::API_PATH, file_id))
-                .header("authorization", "Bearer test-token");
-            then.status(error_code.unwrap_or(204));
-        })
-    }
-
-    fn mock_any(server: &MockServer) -> Mock<'_> {
-        server.mock(|when, then| {
-            when.any_request();
-            then.status(500);
         })
     }
 
@@ -655,12 +567,6 @@ mod tests {
         };
 
         create_test_session(server, Some(deposit))
-    }
-
-    fn create_test_file(dir: &Path, name: &str, contents: &str) -> std::path::PathBuf {
-        let path = dir.join(name);
-        fs::write(&path, contents).unwrap();
-        path
     }
 
     fn create_test_deposit_with_files() -> Deposit {
@@ -1124,7 +1030,7 @@ mod tests {
         });
         let bucket_url = server.url("/api/files/draft-bucket");
         draft.links.bucket = Some(bucket_url.clone());
-        let new_version = mock_new_version(&server, draft);
+        let new_version = mock_new_version(&server, 1, draft);
         let fetch_draft = server.mock(|when, then| {
             when.method(GET);
             then.status(500);
@@ -1148,7 +1054,8 @@ mod tests {
     #[test]
     fn create_new_version_requires_a_published_deposit() {
         let server = MockServer::start();
-        let new_version = mock_new_version(&server, create_test_deposit(DepositState::Done, true));
+        let new_version =
+            mock_new_version(&server, 1, create_test_deposit(DepositState::Done, true));
         let mut session = create_test_session(&server, None);
 
         let missing = session
@@ -1181,7 +1088,8 @@ mod tests {
         let server = MockServer::start();
         let mut session =
             create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
-        let new_version = mock_new_version(&server, create_test_deposit(DepositState::Done, true));
+        let new_version =
+            mock_new_version(&server, 1, create_test_deposit(DepositState::Done, true));
 
         let error = session
             .create_new_version()
