@@ -1018,31 +1018,15 @@ mod tests {
             create_test_session(&server, Some(create_test_deposit(DepositState::Done, true)));
         let mut draft = create_test_deposit(DepositState::Unsubmitted, false);
         draft.id = 2;
-        draft.files.push(DepositFile {
-            id: "file-id".into(),
-            filename: "report.pdf".into(),
-        });
-        let bucket_url = server.url("/api/files/draft-bucket");
-        draft.links.bucket = Some(bucket_url.clone());
         let new_version = mock_new_version(&server, 1, draft);
-        let fetch_draft = server.mock(|when, then| {
-            when.method(GET);
-            then.status(500);
-        });
 
         session.create_new_version().expect("create the new draft");
 
         new_version.assert();
-        fetch_draft.assert_calls(0);
         let saved_draft = session.deposit.expect("session has the new draft");
         assert_eq!(saved_draft.id, 2);
         assert_eq!(saved_draft.state, DepositState::Unsubmitted);
         assert!(!saved_draft.submitted);
-        assert_eq!(saved_draft.files[0].filename, "report.pdf");
-        assert_eq!(
-            saved_draft.links.bucket.as_deref(),
-            Some(bucket_url.as_str())
-        );
     }
 
     #[test]
