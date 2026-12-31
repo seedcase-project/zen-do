@@ -32,7 +32,7 @@ zen-do list --sandbox
 The `list` command fetches the stored Zenodo token and gets all Zenodo deposits
 listed in the account connected to that token.
 
-## {{< var wip >}} `get` {#cli-get}
+## {{< var done >}} `get` {#cli-get}
 
 ```bash {filename="Terminal"}
 zen-do get [METADATA_PATH] --sandbox

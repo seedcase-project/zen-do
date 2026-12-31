@@ -84,7 +84,7 @@ flowchart TD
     decision_draft -->|no| output
 ```
 
-### {{< var wip >}} `get()` {#cli-get}
+### {{< var done >}} `get()` {#cli-get}
 
 The signature is:
 

@@ -43,5 +43,7 @@ guide](/docs/guide/syncing.qmd) lists supported and planned formats.
 Finding and listing information on deposits in a user's Zenodo account is a
 common task. In particular, we need to check if a deposit already exists for a
 given `.zenodo.toml` file before we can create a new deposit or update an
-existing one. This output is the raw JSON output from a `GET` request to the
-Zenodo API.
+existing one. This output is a subset of the JSON output from a `GET` request to
+the Zenodo API (the fields in the
+[`Deposit`](https://docs.rs/zen-do/latest/zen_do/deposit/struct.Deposit.html)
+struct).
