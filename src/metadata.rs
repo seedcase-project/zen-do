@@ -10,6 +10,7 @@ use toml_example::TomlExample;
 pub const EXAMPLE_METADATA: &str = r#"
 title = "Random"
 upload_type = "other"
+license = "mit"
 
 # This is a required ID for zen-do
 zendo_id = "my-org:project:book"
@@ -84,6 +85,11 @@ pub struct Metadata {
     #[toml_example(default = "<github-user>:<repo-name>:<output-type>")]
     pub zendo_id: ZendoId,
 
+    /// Open license for the deposit. Currently only supports MIT, Apache, and CC
+    /// licenses.
+    #[toml_example(default = "cc-by-4.0")]
+    pub license: SupportedOpenLicense,
+
     // TODO: Don't allow empty vec, NonEmptyVec?
     /// The creators of the deposit.
     #[toml_example(default = creators, nesting)]
@@ -134,8 +140,8 @@ pub struct RelatedIdentifier {
     /// The value of the identifier (meaning, the identifier itself).
     pub identifier: String,
 
-    /// The relationship between the deposit and the other piece of work
-    /// identified by the identifier.
+    /// The relationship between the deposit and the other piece of work identified by
+    /// the identifier.
     pub relation: RelatedIdentifierRelation,
 
     // TODO: Create a ResourceType enum.
@@ -227,6 +233,40 @@ impl UploadType {
     }
 }
 
+#[derive(Debug, Deserialize, Serialize, PartialEq, Default, Clone)]
+pub enum SupportedOpenLicense {
+    #[serde(rename = "cc-zero")]
+    CcZero,
+    #[default]
+    #[serde(rename = "cc-by-4.0")]
+    CcBy4_0,
+    #[serde(rename = "cc-by-sa-4.0")]
+    CcBySa4_0,
+    #[serde(rename = "cc-by-nc-4.0")]
+    CcByNc4_0,
+    #[serde(rename = "cc-by-nc-sa-4.0")]
+    CcByNcSa4_0,
+    #[serde(rename = "mit")]
+    Mit,
+    #[serde(rename = "apache-2.0")]
+    Apache2_0,
+}
+
+// Implements method to convert SupportedOpenLicense type to str
+impl SupportedOpenLicense {
+    #[must_use]
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::CcZero => "cc-zero",
+            Self::CcBy4_0 => "cc-by-4.0",
+            Self::CcBySa4_0 => "cc-by-sa-4.0",
+            Self::CcByNc4_0 => "cc-by-nc-4.0",
+            Self::CcByNcSa4_0 => "cc-by-nc-sa-4.0",
+            Self::Mit => "mit",
+            Self::Apache2_0 => "apache-2.0",
+        }
+    }
+}
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RelatedIdentifierCheck {
@@ -276,8 +316,8 @@ impl TryFrom<RelatedIdentifierCheck> for RelatedIdentifier {
 ///
 /// # Errors
 ///
-/// Outputs a `Box` containing an error if the file couldn't be read correctly
-/// or if the TOML couldn't be parsed, including if it contains unknown fields.
+/// Outputs a `Box` containing an error if the file couldn't be read correctly or if
+/// the TOML couldn't be parsed, including if it contains unknown fields.
 pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
     // `&Path` is a borrowed immutable reference to a file on the system.
 
@@ -295,8 +335,8 @@ pub fn read_metadata(path: &Path) -> Result<Metadata, Box<dyn Error>> {
 ///
 /// # Errors
 ///
-/// Errors when writing to file, such as if there is a problem with the file
-/// itself or where it will be saved.
+/// Errors when writing to file, such as if there is a problem with the file itself
+/// or where it will be saved.
 #[doc(hidden)]
 pub fn write_metadata_example(path: &Path) -> Result<(), Box<dyn Error>> {
     let toml_str = Metadata::toml_example();
@@ -310,7 +350,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_parse_example() {
+    fn parse_example() {
         let metadata: Result<Metadata, _> = toml::from_str(EXAMPLE_METADATA);
         // Uncomment to debug during testing.
         // println!("{:?}", metadata);
@@ -326,13 +366,13 @@ mod tests {
     }
 
     #[test]
-    fn test_rejects_unknown_top_level_field() {
+    fn rejects_unknown_top_level_field() {
         let input = format!("versions = \"1.0.0\"\n{EXAMPLE_METADATA}");
         assert_unknown_field_rejected(&input, "versions");
     }
 
     #[test]
-    fn test_rejects_unknown_creator_field() {
+    fn rejects_unknown_creator_field() {
         let input = EXAMPLE_METADATA.replacen(
             "[[creators]]",
             "[[creators]]\naffiliations = \"University\"",
@@ -342,13 +382,13 @@ mod tests {
     }
 
     #[test]
-    fn test_rejects_unknown_related_identifier_field() {
+    fn rejects_unknown_related_identifier_field() {
         let input = format!("{EXAMPLE_METADATA}\nschemes = \"doi\"");
         assert_unknown_field_rejected(&input, "schemes");
     }
 
     #[test]
-    fn test_reading_metadata() {
+    fn reading_metadata() {
         // TODO: Refactor to write to memory representation of writing, not
         // actual writing (less I/O in tests)?
         use std::io::Write;
@@ -366,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_zendo_id() {
+    fn get_zendo_id() {
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
 
@@ -376,6 +416,7 @@ mod tests {
         title = ""
         upload_type = "poster"
         zendo_id = "my-org:my-project"
+        license = "mit"
         creators = []
         description = ""
         related_identifiers = []
@@ -391,7 +432,7 @@ mod tests {
     }
 
     #[test]
-    fn test_zendo_id_character_space() {
+    fn zendo_id_character_space() {
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
 
@@ -411,7 +452,7 @@ mod tests {
     }
 
     #[test]
-    fn test_user_manually_setting_zendo_urn_related_identifier() {
+    fn user_manually_setting_zendo_urn_related_identifier() {
         let temp_dir = tempfile::tempdir().unwrap();
         let metadata_path = temp_dir.path().join(".zenodo.toml");
 

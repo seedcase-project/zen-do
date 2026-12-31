@@ -24,10 +24,10 @@ pub trait Read: Sized {
 
 /// Provides functionality for merging two instances of a format.
 pub trait LeftJoin: Sized {
-    /// Merges two instances of a format, keeping the values from `self`
-    /// and filling in additional fields from `right`, if present. Arrays and
-    /// nested objects in `self` are retained completely rather than being
-    /// merged with their corresponding fields in `right`.
+    /// Merges two instances of a format, keeping the values from `self` and filling in
+    /// additional fields from `right`, if present. Arrays and nested objects in `self`
+    /// are retained completely rather than being merged with their corresponding fields
+    /// in `right`.
     #[must_use]
     fn left_join(self, right: Option<Self>) -> Self;
 }
@@ -91,6 +91,7 @@ pub struct ZenodoJson {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     pub upload_type: String,
+    pub license: String,
     pub description: String,
     pub creators: Vec<JsonCreator>,
     pub related_identifiers: Vec<JsonRelatedIdentifier>,
@@ -118,6 +119,7 @@ impl From<&Metadata> for ZenodoJson {
         Self {
             title: metadata.title.clone(),
             version: metadata.version.clone(),
+            license: metadata.license.as_str().to_string(),
             upload_type: metadata.upload_type.as_str().to_string(),
             description: metadata.description.clone(),
             creators: metadata.creators.iter().map(JsonCreator::from).collect(),
@@ -222,9 +224,8 @@ pub enum CffIdentifierType {
     Other,
 }
 
-/// Represents an identifier in the `CITATION.cff` file format.
-/// As of v1.2.0, only identifiers with an `isIdenticalTo` relation are
-/// supported.
+/// Represents an identifier in the `CITATION.cff` file format. As of v1.2.0, only
+/// identifiers with an `isIdenticalTo` relation are supported.
 #[derive(Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct CffIdentifier {
@@ -383,8 +384,8 @@ impl Write for CitationCff {
 ///
 /// # Errors
 ///
-/// Returns an error if reading the existing format file or writing the
-/// synced format file fails.
+/// Returns an error if reading the existing format file or writing the synced
+/// format file fails.
 pub fn sync_format<T>(metadata: &Metadata, parent: &Path) -> Result<(), Box<dyn Error>>
 where
     T: for<'a> From<&'a Metadata> + Read + LeftJoin + Write,

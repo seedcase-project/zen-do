@@ -15,6 +15,10 @@ upload_type = ""
 # This is a required ID for zen-do.
 zendo_id = "<github-user>:<repo-name>:<output-type>"
 
+# Open license for the deposit. Currently only supports MIT, Apache, and CC
+# licenses.
+license = "cc-by-4.0"
+
 # The description of the deposit.
 description = ""
 
@@ -36,8 +40,8 @@ orcid = ""
 # The value of the identifier (meaning, the identifier itself).
 identifier = ""
 
-# The relationship between the deposit and the other piece of work
-# identified by the identifier.
+# The relationship between the deposit and the other piece of work identified by
+# the identifier.
 relation = ""
 
 # The type of the work identified by the identifier.
